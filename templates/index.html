@@ -3,49 +3,28 @@
 {% block title %}Mohalla Feed{% endblock %}
 
 {% block main %}
-<!-- Impact Counter & Header Hero -->
-<div class="hero-section rounded-4 p-4 p-md-5 mb-4 text-white shadow position-relative overflow-hidden">
-    <div class="row align-items-center">
-        <div class="col-lg-8">
-            <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold mb-2 shadow-sm" id="localityBadge">
-                <i class="fa-solid fa-location-crosshairs me-1 text-danger" aria-hidden="true"></i> 
-                <span id="localityDisplay">
-                    {{ user_loc_name if user_loc_name else "Davangere, Karnataka" }}
-                </span>
-            </span>
-            <h1 class="display-5 fw-bold mb-2">
-                NeighborGrid <span class="fw-light fs-3">| Mohalla Feed</span>
-            </h1>
-            <p class="lead mb-3 text-white-50">
-                Real-time, walking-distance mutual aid across Indian neighborhoods. Borrow ladders, share tools, find blood donors, carpool, or exchange books. Pure non-commercial solidarity.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                {% if not session.get("user_id") %}
-                <a href="/register" class="btn btn-warning fw-semibold px-4 py-2 text-dark shadow-sm">
-                    <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i> Join Your Mohalla
-                </a>
-                <a href="/login" class="btn btn-outline-light px-4 py-2">
-                    <i class="fa-solid fa-right-to-bracket me-1" aria-hidden="true"></i> Log In
-                </a>
-                {% else %}
-                <a href="/post/new" class="btn btn-warning fw-bold px-4 py-2 text-dark shadow-sm">
-                    <i class="fa-solid fa-circle-plus me-1" aria-hidden="true"></i> Post a Request or Offer
-                </a>
-                <button type="button" class="btn btn-outline-light px-3 py-2" id="recenterLocBtn">
-                    <i class="fa-solid fa-location-crosshairs me-1 text-warning" aria-hidden="true"></i> Pin My Exact GPS Location
-                </button>
-                {% endif %}
-            </div>
-        </div>
-        <div class="col-lg-4 mt-4 mt-lg-0 text-center">
-            <div class="stat-card bg-white text-dark rounded-4 p-4 shadow">
-                <div class="display-4 fw-bold text-success mb-0" id="impactCount">{{ impact_count }}</div>
-                <div class="text-muted fw-bold small text-uppercase tracking-wide">Acts of Mutual Aid Completed</div>
-                <div class="mt-2 text-success small fw-semibold">
-                    <i class="fa-solid fa-hands-holding-circle me-1" aria-hidden="true"></i> Community solidarity in action!
-                </div>
-            </div>
-        </div>
+<!-- Live Feed Heading -->
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4 pb-3 border-bottom feed-heading-reveal" style="border-color: var(--line) !important;">
+    <div>
+        <h1 class="mb-1">{{ posts|length }} open in Davangere near you</h1>
+        <p class="text-muted mb-0">
+            <i class="fa-solid fa-location-dot text-danger me-1" aria-hidden="true"></i>
+            <span id="localityDisplay">{{ user_loc_name if user_loc_name else "Davangere, Karnataka" }}</span>
+            &middot; Non-commercial neighbor mutual aid
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if session.get("user_id") %}
+        <a href="/post/new" class="btn btn-primary">
+            <i class="fa-solid fa-circle-plus me-1" aria-hidden="true"></i> New post
+        </a>
+        <button type="button" class="btn btn-outline-primary" id="recenterLocBtn">
+            <i class="fa-solid fa-location-crosshairs me-1" aria-hidden="true"></i> Pin my GPS
+        </button>
+        {% else %}
+        <a href="/register" class="btn btn-primary">Join your mohalla</a>
+        <a href="/login" class="btn btn-outline-primary">Log in</a>
+        {% endif %}
     </div>
 </div>
 
@@ -231,10 +210,10 @@
     </div>
 
     <!-- Post Cards Container -->
-    <div id="postsContainer" class="row g-3">
+    <div id="postsContainer" class="feed-grid">
         {% if posts %}
             {% for post in posts %}
-            <div class="col-md-6 col-lg-4 post-grid-item" 
+            <div class="post-grid-item {{ 'is-urgent' if post.urgency == 'urgent' else '' }}" 
                  data-title="{{ post.title|lower }}" 
                  data-desc="{{ post.description|lower }}"
                  data-type="{{ post.post_type }}" 
@@ -242,42 +221,37 @@
                  data-distance="{{ post.distance_km if post.distance_km is not none else '' }}"
                  data-urgency="{{ post.urgency }}"
                  data-created="{{ post.created_at }}">
-                <div class="card h-100 shadow-sm border-0 post-card {{ 'border-urgent' if post.urgency == 'urgent' else '' }}">
-                    <div class="card-body d-flex flex-column p-4">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <span class="badge {{ 'badge-request' if post.post_type == 'request' else 'badge-offer' }} text-uppercase">
-                                <i class="fa-solid {{ 'fa-hand-holding-hand' if post.post_type == 'request' else 'fa-gift' }} me-1" aria-hidden="true"></i>
-                                {{ post.post_type }}
-                            </span>
-                            <span class="badge bg-light text-secondary border small">
-                                <i class="fa-solid {{ post.category_icon if post.category_icon else 'fa-tag' }} me-1 text-success" aria-hidden="true"></i>
-                                {{ post.category }}
-                            </span>
-                        </div>
-
+                <article class="stitch-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="{{ 'stitch-tab-request' if post.post_type == 'request' else 'stitch-tab-offer' }}">
+                            {{ 'Request' if post.post_type == 'request' else 'Offer' }}
+                        </span>
+                        <span class="badge bg-light text-secondary border small m-2">
+                            <i class="fa-solid {{ post.category_icon if post.category_icon else 'fa-tag' }} me-1 text-success" aria-hidden="true"></i>
+                            {{ post.category }}
+                        </span>
+                    </div>
+                    <div class="p-3 d-flex flex-column flex-grow-1">
                         {% if post.urgency == 'urgent' %}
                         <div class="mb-2">
-                            <span class="badge bg-danger small animate-pulse">
-                                <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i> URGENT / ZAROORI
-                            </span>
+                            <span class="badge bg-danger small">Urgent</span>
                         </div>
                         {% endif %}
 
-                        <h5 class="card-title fw-bold text-dark mt-1 mb-2">
+                        <h5 class="fw-bold text-dark mt-1 mb-2">
                             <a href="/post/{{ post.id }}" class="text-dark text-decoration-none stretched-link">
                                 {{ post.title }}
                             </a>
                         </h5>
 
-                        <p class="card-text text-secondary small flex-grow-1 text-truncate-3">
-                            {{ post.description }}
+                        <p class="text-secondary small flex-grow-1 mb-3">
+                            {{ post.description[:140] }}{{ '...' if post.description|length > 140 else '' }}
                         </p>
 
-                        <!-- Distance & Proximity Badge -->
                         <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
                             <div>
                                 {% if post.distance_km is not none %}
-                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                <span class="fw-semibold text-success">
                                     <i class="fa-solid fa-person-walking me-1" aria-hidden="true"></i> {{ post.distance_km }} km away
                                 </span>
                                 {% else %}
@@ -285,32 +259,28 @@
                                 {% endif %}
                             </div>
                             {% if post.location_details %}
-                            <span class="text-truncate" style="max-width: 140px;" title="{{ post.location_details }}">
+                            <span class="text-truncate" style="max-width: 150px;" title="{{ post.location_details }}">
                                 {{ post.location_details }}
                             </span>
                             {% endif %}
                         </div>
 
-                        <div class="border-top pt-3 mt-2 d-flex justify-content-between align-items-center text-muted small">
-                            <span><i class="fa-solid fa-user me-1 text-success" aria-hidden="true"></i> {{ post.username }}</span>
+                        <div class="border-top pt-2 mt-auto d-flex justify-content-between align-items-center text-muted small">
+                            <span><i class="fa-solid fa-user me-1 text-primary" aria-hidden="true"></i> {{ post.username }}</span>
                             <span><i class="fa-regular fa-clock me-1" aria-hidden="true"></i> <time class="timeago" datetime="{{ post.created_at }}" title="{{ post.created_at }}">{{ post.created_at[:10] }}</time></span>
                         </div>
                     </div>
-                </div>
+                </article>
             </div>
             {% endfor %}
         {% else %}
-            <div class="col-12" id="emptyState">
-                <div class="text-center py-5 bg-light rounded-4 border">
-                    <i class="fa-solid fa-house-chimney-crack text-muted display-4 mb-3" aria-hidden="true"></i>
-                    <h5 class="fw-bold">No posts nearby yet</h5>
-                    <p class="text-muted small mb-3">Be the first in your mohalla to post a request or offer to kickstart community activity!</p>
-                    {% if session.get("user_id") %}
-                    <a href="/post/new" class="btn btn-success btn-sm px-3">
-                        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Create First Post
-                    </a>
-                    {% endif %}
+            <div class="card p-5 text-center" id="emptyState" style="grid-column: 1 / -1;">
+                <p class="mb-3 text-muted">Nothing posted nearby yet. Post the first request or offer.</p>
+                {% if session.get("user_id") %}
+                <div>
+                    <a href="/post/new" class="btn btn-primary">Post a request or offer</a>
                 </div>
+                {% endif %}
             </div>
         {% endif %}
     </div>

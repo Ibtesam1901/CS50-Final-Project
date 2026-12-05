@@ -1,20 +1,26 @@
 {% extends "layout.html" %}
 
-{% block title %}Server Error (500){% endblock %}
+{% block title %}Server error{% endblock %}
 
 {% block main %}
-<div class="row justify-content-center">
-    <div class="col-md-7 text-center py-5">
-        <div class="card shadow-sm border-0 p-4 p-md-5">
-            <div class="display-1 text-danger fw-bold mb-2">500</div>
-            <h3 class="fw-bold text-dark mb-2">Something Went Wrong</h3>
-            <p class="text-muted lead mb-4">
-                Our mohalla server encountered an unexpected glitch. Please try refreshing or return to the feed.
-            </p>
-            <div class="d-flex justify-content-center gap-2">
-                <a href="/" class="btn btn-success px-4 py-2 fw-semibold">
-                    <i class="fa-solid fa-house me-1"></i> Back to Feed
-                </a>
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 text-center">
+        <div class="card p-5">
+            <div class="mb-3">
+                <svg viewBox="0 0 64 64" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <circle cx="32" cy="14" r="2.5" fill="#C23B2E"/>
+                    <circle cx="50" cy="32" r="2.5" fill="#C23B2E"/>
+                    <circle cx="32" cy="50" r="2.5" fill="#C23B2E"/>
+                    <circle cx="14" cy="32" r="2.5" fill="#C23B2E"/>
+                    <path d="M32 6 C41 6, 58 23, 58 32" stroke="#C23B2E" stroke-width="2.5" stroke-dasharray="4 4" stroke-linecap="round"/>
+                    <circle cx="32" cy="32" r="4" fill="#F2B705"/>
+                </svg>
+            </div>
+            <h1 class="fw-bold mb-2">500</h1>
+            <h2 class="h4 mb-3">Something went wrong</h2>
+            <p class="text-muted mb-4">Our server hit an unexpected snag. Please try refreshing or return to the feed.</p>
+            <div>
+                <a href="/" class="btn btn-primary">Return to feed</a>
             </div>
         </div>
     </div>

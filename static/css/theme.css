@@ -1,0 +1,518 @@
+/* ==========================================================================
+   NeighborGrid · Kolam Grid & Davangere Cotton-Mill Design System
+   Loaded after Bootstrap 5 to override defaults.
+   ========================================================================== */
+
+:root {
+    --indigo: #1E2A78;
+    --chalk: #EAEFF3;
+    --turmeric: #F2B705;
+    --madder: #C23B2E;
+    --neem: #2E7D50;
+    --ink: #141B4D;
+    --line: rgba(30, 42, 120, 0.25);
+    --line-strong: rgba(30, 42, 120, 0.55);
+    --surface: #FFFFFF;
+
+    --font-heading: 'Bricolage Grotesque', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    --font-body: 'Public Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+
+    --rail-collapsed: 88px;
+    --rail-expanded: 240px;
+    --mobile-top: 56px;
+    --mobile-bottom: 64px;
+}
+
+/* Base & Typography (16px / 1.6, 1.25 scale, <= 75ch) */
+html, body {
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink);
+    background-color: var(--chalk);
+    background-image: radial-gradient(rgba(30, 42, 120, 0.06) 1.25px, transparent 1.25px);
+    background-size: 28px 28px;
+    min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+    font-family: var(--font-heading);
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+h1, .h1 { font-size: 2.441rem; line-height: 1.2; }
+h2, .h2 { font-size: 1.953rem; line-height: 1.25; }
+h3, .h3 { font-size: 1.563rem; line-height: 1.3; }
+h4, .h4 { font-size: 1.25rem; line-height: 1.35; }
+
+p, .post-content, .form-text {
+    max-width: 75ch;
+}
+
+/* Accessibility: Skip link & Focus Rings */
+.skip-to-content {
+    position: fixed;
+    top: -100px;
+    left: 16px;
+    z-index: 2000;
+    background: var(--turmeric);
+    color: var(--ink);
+    padding: 8px 16px;
+    font-weight: 700;
+    border-radius: 4px;
+    text-decoration: none;
+}
+.skip-to-content:focus {
+    top: 12px;
+}
+
+*:focus-visible {
+    outline: 2px solid var(--turmeric) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 4px rgba(30, 42, 120, 0.25) !important;
+}
+
+/* ==========================================================================
+   Bootstrap Overrides
+   ========================================================================== */
+.btn-primary, .btn-warning {
+    background-color: var(--turmeric);
+    border-color: var(--turmeric);
+    color: var(--ink);
+    font-weight: 600;
+}
+.btn-primary:hover, .btn-primary:focus,
+.btn-warning:hover, .btn-warning:focus {
+    background-color: #dca604;
+    border-color: #dca604;
+    color: var(--ink);
+}
+
+.btn-outline-primary {
+    color: var(--indigo);
+    border-color: var(--indigo);
+}
+.btn-outline-primary:hover {
+    background-color: var(--indigo);
+    border-color: var(--indigo);
+    color: #fff;
+}
+
+.btn-success {
+    background-color: var(--neem);
+    border-color: var(--neem);
+    color: #fff;
+}
+.btn-outline-success {
+    color: var(--neem);
+    border-color: var(--neem);
+}
+.btn-outline-success:hover, .btn-outline-success.active {
+    background-color: var(--neem);
+    border-color: var(--neem);
+    color: #fff;
+}
+
+.btn-danger {
+    background-color: var(--madder);
+    border-color: var(--madder);
+    color: #fff;
+}
+
+.text-primary { color: var(--indigo) !important; }
+.bg-primary { background-color: var(--indigo) !important; }
+.text-success { color: var(--neem) !important; }
+.text-danger { color: var(--madder) !important; }
+.border-primary { border-color: var(--indigo) !important; }
+
+.card {
+    background-color: var(--surface);
+    border: 1.5px dashed var(--line);
+    border-radius: 4px;
+    box-shadow: none !important;
+}
+
+.form-control, .form-select {
+    border: 1.5px solid var(--line);
+    border-radius: 4px;
+    color: var(--ink);
+    background-color: var(--surface);
+}
+.form-control:focus, .form-select:focus {
+    border-color: var(--indigo);
+}
+
+/* ==========================================================================
+   Fixed Kolam Left Rail (Desktop) & Top/Bottom Bars (Mobile < 768px)
+   ========================================================================== */
+.kolam-rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--rail-collapsed);
+    background-color: var(--indigo);
+    color: #fff;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px 16px;
+    transition: width 0.22s ease;
+    overflow: hidden;
+    border-right: 2px solid var(--turmeric);
+}
+
+.kolam-rail:hover,
+.kolam-rail:focus-within {
+    width: var(--rail-expanded);
+}
+
+.kolam-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.kolam-brand:hover {
+    color: var(--turmeric);
+}
+
+.kolam-mark {
+    flex-shrink: 0;
+    color: #fff;
+}
+
+.kolam-loop-path {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.1s linear;
+}
+
+.kolam-wordmark {
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.kolam-rail:hover .kolam-wordmark,
+.kolam-rail:focus-within .kolam-wordmark {
+    opacity: 1;
+}
+
+.kolam-title {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 1.15rem;
+    line-height: 1.1;
+}
+.kolam-kannada {
+    font-size: 0.75rem;
+    color: var(--turmeric);
+    line-height: 1.2;
+}
+
+.kolam-nav-list {
+    list-style: none;
+    padding: 0;
+    margin: 24px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kolam-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 14px;
+    border-radius: 4px;
+    color: rgba(255, 255, 255, 0.88);
+    text-decoration: none;
+    white-space: nowrap;
+    font-weight: 500;
+    position: relative;
+}
+.kolam-nav-link:hover,
+.kolam-nav-link.active {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+.kolam-nav-link i {
+    width: 24px;
+    text-align: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+.kolam-nav-label {
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.kolam-rail:hover .kolam-nav-label,
+.kolam-rail:focus-within .kolam-nav-label {
+    opacity: 1;
+}
+
+.kolam-badge {
+    background-color: var(--madder);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+}
+
+/* Main shell offset for desktop rail */
+.app-shell {
+    margin-left: var(--rail-collapsed);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.mobile-topbar,
+.mobile-bottomnav {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    .kolam-rail {
+        display: none;
+    }
+    .app-shell {
+        margin-left: 0;
+        padding-top: var(--mobile-top);
+        padding-bottom: var(--mobile-bottom);
+    }
+    .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--mobile-top);
+        background-color: var(--indigo);
+        color: #fff;
+        padding: 0 16px;
+        z-index: 1040;
+        border-bottom: 2px solid var(--turmeric);
+    }
+    .mobile-topbar .kolam-wordmark {
+        opacity: 1;
+    }
+    .mobile-bottomnav {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: var(--mobile-bottom);
+        background-color: var(--indigo);
+        color: #fff;
+        z-index: 1040;
+        border-top: 2px solid var(--turmeric);
+    }
+    .mobile-bottom-link {
+        color: rgba(255, 255, 255, 0.9);
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 0.72rem;
+        gap: 2px;
+        position: relative;
+    }
+    .mobile-bottom-link i {
+        font-size: 1.15rem;
+    }
+}
+
+/* ==========================================================================
+   Feed Header & Stitch Post Cards
+   ========================================================================== */
+.feed-heading-reveal {
+    animation: gentleReveal 0.45s ease-out both;
+}
+
+@keyframes gentleReveal {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.stitch-card {
+    background-color: var(--surface);
+    border: 1.5px dashed var(--line);
+    border-radius: 4px;
+    position: relative;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.stitch-card:hover,
+.stitch-card:focus-within {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+}
+
+/* Request: notched top-left tear-off tab in --madder */
+.stitch-tab-request {
+    display: inline-block;
+    background-color: var(--madder);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 14px 4px 12px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+/* Offer: flat top edge with --neem tab */
+.stitch-tab-offer {
+    display: inline-block;
+    background-color: var(--neem);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 12px;
+}
+
+.badge-request {
+    background-color: var(--madder) !important;
+    color: #fff !important;
+}
+.badge-offer {
+    background-color: var(--neem) !important;
+    color: #fff !important;
+}
+
+/* Urgent posts span two grid columns on desktop */
+@media (min-width: 992px) {
+    .post-grid-item.is-urgent {
+        grid-column: span 2;
+    }
+}
+
+.feed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 18px;
+}
+
+/* Kolam Leaflet Map Pins */
+.kolam-pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+.kolam-pin-request {
+    background: var(--madder);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px var(--madder);
+}
+.kolam-pin-offer {
+    background: var(--neem);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px var(--neem);
+}
+.kolam-pin-user {
+    background: var(--turmeric);
+    border: 2px solid var(--ink);
+    box-shadow: 0 0 0 5px rgba(242, 183, 5, 0.35);
+}
+
+/* ==========================================================================
+   Chat Bubbles & Stepper
+   ========================================================================== */
+.chat-bubble-sent {
+    background-color: var(--indigo);
+    color: #fff;
+    border-radius: 4px;
+    max-width: 80%;
+}
+.chat-bubble-received {
+    background-color: #fff;
+    color: var(--ink);
+    border: 1.5px dashed var(--line);
+    border-radius: 4px;
+    max-width: 80%;
+}
+
+/* OTP 6-box input */
+.otp-grid {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+.otp-digit {
+    width: 46px;
+    height: 54px;
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    font-family: var(--font-heading);
+    border: 1.5px solid var(--line-strong);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+}
+.otp-digit:focus {
+    border-color: var(--indigo);
+}
+
+/* Stepper */
+.stepper-wrapper {
+    display: flex;
+    justify-content: space-between;
+}
+.stepper-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+}
+.step-counter {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--chalk);
+    border: 1.5px dashed var(--line-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.stepper-item.completed .step-counter {
+    background: var(--neem);
+    border-color: var(--neem);
+    color: #fff;
+}
+.stepper-item.active .step-counter {
+    background: var(--turmeric);
+    border-color: var(--ink);
+    color: var(--ink);
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    .kolam-loop-path {
+        stroke-dashoffset: 0 !important;
+    }
+}

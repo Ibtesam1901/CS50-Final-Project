@@ -18,101 +18,133 @@
     <meta name="twitter:description" content="{% block twitter_description %}Hyperlocal non-commercial community mutual aid for Indian neighborhoods.{% endblock %}">
     <meta name="twitter:image" content="{{ request.url_root.rstrip('/') }}/static/og-image.png">
 
-    <!-- Favicon -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤝</text></svg>">
+    <!-- Favicon (Kolam SVG) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22><rect width=%2248%22 height=%2248%22 rx=%2210%22 fill=%22%231E2A78%22/><path d=%22M24 6 C31 6 42 17 42 24 C42 31 31 42 24 42 C17 42 6 31 6 24 C6 17 17 6 24 6 Z%22 fill=%22none%22 stroke=%22%23FFFFFF%22 stroke-width=%223%22/><circle cx=%2224%22 cy=%2224%22 r=%224%22 fill=%22%23F2B705%22/></svg>">
 
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Google Fonts -->
+    <!-- Google Fonts: Bricolage Grotesque + Public Sans + Noto Sans Kannada -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Custom CSS -->
-    <link href="{{ url_for('static', filename='css/styles.css') }}" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Noto+Sans+Kannada:wght@400;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Kolam Grid Theme CSS (overrides Bootstrap) -->
+    <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
 </head>
-<body class="d-flex flex-column min-vh-100">
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" aria-label="Main Navigation">
-        <div class="container">
-            <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
-                <i class="fa-solid fa-people-roof text-warning" aria-hidden="true"></i>
-                <span class="d-flex align-items-center gap-1">
-                    <span>NeighborGrid</span>
-                    <span class="badge bg-warning text-dark px-2 py-0 ms-1" style="font-size: 10px; letter-spacing: 0.5px;">MOHALLA</span>
-                </span>
-            </a>
-            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navContent" aria-controls="navContent" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navContent">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link" href="/"><i class="fa-solid fa-house me-1" aria-hidden="true"></i> Mohalla Feed</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/guidelines"><i class="fa-solid fa-shield-heart me-1" aria-hidden="true"></i> Guidelines</a>
-                    </li>
-                    {% if session.get("user_id") %}
-                    <li class="nav-item">
-                        <a class="nav-link position-relative" href="/dashboard">
-                            <i class="fa-solid fa-table-columns me-1" aria-hidden="true"></i> Dashboard
-                            <span class="badge rounded-pill bg-danger ms-1 {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}" id="navbarNotifBadge" style="font-size: 11px;">
-                                {{ unread_notifications_count or 0 }}
-                                <span class="visually-hidden">unread notifications</span>
-                            </span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/post/new"><i class="fa-solid fa-circle-plus me-1 text-warning" aria-hidden="true"></i> New Post</a>
-                    </li>
-                    {% if session.get("is_admin") %}
-                    <li class="nav-item">
-                        <a class="nav-link text-warning fw-semibold" href="/admin/reports">
-                            <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i> Moderation
-                        </a>
-                    </li>
-                    {% endif %}
-                    {% endif %}
-                </ul>
-                <ul class="navbar-nav ms-auto align-items-lg-center">
-                    {% if session.get("user_id") %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="badge bg-light text-dark rounded-pill px-3 py-2 fw-semibold border">
-                                <i class="fa-solid fa-user me-1 text-success" aria-hidden="true"></i> {{ session.get("username") }}
-                            </span>
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-                            <li><h6 class="dropdown-header"><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ session.get("user_loc_name") or session.get("neighborhood") }}</h6></li>
-                            <li><a class="dropdown-item" href="/profile/{{ session.get('username') }}"><i class="fa-solid fa-id-badge me-2 text-muted"></i> My Profile</a></li>
-                            <li><a class="dropdown-item" href="/dashboard"><i class="fa-solid fa-sliders me-2 text-muted"></i> My Activity</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <form action="/logout" method="post" class="d-inline">
-                                    <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-                                    <button type="submit" class="dropdown-item text-danger">
-                                        <i class="fa-solid fa-arrow-right-from-bracket me-2"></i> Log Out
-                                    </button>
-                                </form>
-                            </li>
-                        </ul>
-                    </li>
-                    {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="/login"><i class="fa-solid fa-right-to-bracket me-1" aria-hidden="true"></i> Log In</a>
-                    </li>
-                    <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
-                        <a class="btn btn-warning fw-semibold text-dark shadow-sm px-3" href="/register">
-                            <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i> Join Mohalla
-                        </a>
-                    </li>
-                    {% endif %}
-                </ul>
-            </div>
+<body>
+    <a href="#mainContent" class="skip-to-content">Skip to content</a>
+    <!-- Fixed Desktop Left Rail -->
+    <aside class="kolam-rail" aria-label="Primary Navigation">
+        <div>
+            {% include "partials/logo.html" %}
+            <ul class="kolam-nav-list">
+                <li>
+                    <a class="kolam-nav-link" href="/" aria-label="Feed">
+                        <i class="fa-solid fa-grip" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">Feed</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="kolam-nav-link" href="/#mapSection" aria-label="Map">
+                        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">Map</span>
+                    </a>
+                </li>
+                {% if session.get("user_id") %}
+                <li>
+                    <a class="kolam-nav-link" href="/post/new" aria-label="New post">
+                        <i class="fa-solid fa-circle-plus text-warning" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">New post</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="kolam-nav-link" href="/dashboard" aria-label="Dashboard and notifications">
+                        <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">Dashboard</span>
+                        <span class="kolam-badge {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}" id="navbarNotifBadge">{{ unread_notifications_count or 0 }}</span>
+                    </a>
+                </li>
+                {% if session.get("is_admin") %}
+                <li>
+                    <a class="kolam-nav-link" href="/admin/reports" aria-label="Moderation">
+                        <i class="fa-solid fa-shield-halved text-warning" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">Moderation</span>
+                    </a>
+                </li>
+                {% endif %}
+                {% endif %}
+                <li>
+                    <a class="kolam-nav-link" href="/guidelines" aria-label="Guidelines">
+                        <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                        <span class="kolam-nav-label">Guidelines</span>
+                    </a>
+                </li>
+            </ul>
         </div>
+        <div>
+            {% if session.get("user_id") %}
+            <a class="kolam-nav-link" href="/profile/{{ session.get('username') }}" aria-label="My profile">
+                <i class="fa-solid fa-user" aria-hidden="true"></i>
+                <span class="kolam-nav-label">{{ session.get('username') }}</span>
+            </a>
+            <a class="kolam-nav-link" href="/logout" aria-label="Log out">
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                <span class="kolam-nav-label">Log out</span>
+            </a>
+            {% else %}
+            <a class="kolam-nav-link" href="/login" aria-label="Log in">
+                <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
+                <span class="kolam-nav-label">Log in</span>
+            </a>
+            <a class="kolam-nav-link" href="/register" aria-label="Register">
+                <i class="fa-solid fa-user-plus text-warning" aria-hidden="true"></i>
+                <span class="kolam-nav-label">Join</span>
+            </a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Fixed Mobile Top Bar (< 768px) -->
+    <header class="mobile-topbar">
+        {% include "partials/logo.html" %}
+        <div class="d-flex align-items-center gap-2">
+            {% if session.get("user_id") %}
+            <a href="/profile/{{ session.get('username') }}" class="btn btn-sm btn-outline-light" aria-label="Profile">{{ session.get('username') }}</a>
+            {% else %}
+            <a href="/login" class="btn btn-sm btn-primary">Log in</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- Fixed Mobile Bottom Nav (< 768px) -->
+    <nav class="mobile-bottomnav" aria-label="Mobile Navigation">
+        <a href="/" class="mobile-bottom-link" aria-label="Feed">
+            <i class="fa-solid fa-grip" aria-hidden="true"></i>
+            <span>Feed</span>
+        </a>
+        <a href="/#mapSection" class="mobile-bottom-link" aria-label="Map">
+            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+            <span>Map</span>
+        </a>
+        {% if session.get("user_id") %}
+        <a href="/post/new" class="mobile-bottom-link" aria-label="New post">
+            <i class="fa-solid fa-circle-plus text-warning" aria-hidden="true"></i>
+            <span>New post</span>
+        </a>
+        <a href="/dashboard" class="mobile-bottom-link" aria-label="Dashboard">
+            <i class="fa-solid fa-bell" aria-hidden="true"></i>
+            <span>Dashboard</span>
+        </a>
+        {% else %}
+        <a href="/register" class="mobile-bottom-link" aria-label="Register">
+            <i class="fa-solid fa-user-plus text-warning" aria-hidden="true"></i>
+            <span>Join</span>
+        </a>
+        {% endif %}
     </nav>
+
+    <div class="app-shell">
 
     <!-- Flash Messages Container -->
     <div class="container mt-3">
@@ -220,6 +252,23 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        // Scroll-driven Kolam loop drawing
+        (function() {
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const paths = document.querySelectorAll('.kolam-loop-path');
+            if (!paths.length || prefersReduced) return;
+            function updateKolam() {
+                const doc = document.documentElement;
+                const maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 1);
+                const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+                const offset = (100 - progress * 100).toFixed(2);
+                paths.forEach(p => { p.style.strokeDashoffset = offset; });
+            }
+            window.addEventListener('scroll', updateKolam, { passive: true });
+            updateKolam();
+        })();
+    </script>
 
     <!-- Location Permission & Fallback Script with 8s Timeout -->
     {% if session.get("user_id") and not session.get("has_location") %}
@@ -349,5 +398,6 @@
     {% endif %}
 
     {% block scripts %}{% endblock %}
+    </div><!-- /.app-shell -->
 </body>
 </html>
