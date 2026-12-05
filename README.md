@@ -12,7 +12,7 @@ In urban Indian neighborhoods, apartment societies, and residential colonies (*m
 
 **NeighborGrid** is a production-grade, hyperlocal mutual-aid web platform designed to foster community solidarity. It operates on a strict **non-commercial, neighbor-to-neighbor policy**: no buying, selling, renting, or cash exchanges are permitted. Everything shared is through grassroots goodwill.
 
-The platform is localized for Indian neighborhoods (*Mohalla Feed*, *Ghar Ka Samaan*, Bengaluru localities such as Indiranagar, Koramangala, HSR Layout, Jayanagar, and Whitefield), featuring live short polling updates, strict contact privacy, real-time walking distance calculations, private in-app coordination chat, star ratings, and community moderation.
+The platform is localized for **Davangere, Karnataka** (*Mohalla Feed*, *Ghar Ka Samaan*, across Vidyanagar, MCC A & B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, and Shamanur Road), featuring live short polling updates, email OTP verification, strict contact privacy, real-time walking distance calculations, private in-app coordination chat, star ratings, and community moderation.
 
 ---
 
@@ -42,7 +42,7 @@ To eliminate manual page refreshes on Render's free tier (where WebSockets/Socke
 ### D. Real-Time Proximity Engine & Locality Standards
 - **Haversine Distance Engine:** Calculates exact walking and driving distance in kilometers (`haversine_km`) between the viewer and each post pin.
 - **Radius & Proximity Sorting:** The feed supports live radius filtering (within 500m, 1km, 2km, 5km, or any radius) and sorting by *Nearest*, *Urgent First*, or *Newest*.
-- **Standardized Localities (B3):** Standardized dropdown of Bengaluru localities (Indiranagar, Koramangala, HSR Layout, Jayanagar, Whitefield, etc.). Placeholder labels such as "Your Current Location" are prohibited and automatically sanitized.
+- **Standardized Localities:** Standardized dropdown of Davangere localities (Vidyanagar, MCC A Block, MCC B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, Shamanur Road). Coordinates outside the Davangere service-area bounding box (`14.35–14.58 N`, `75.82–76.02 E`) are rejected. Placeholder labels such as "Your Current Location" are prohibited.
 
 ### E. Social Previews & Friendly Timestamps (B4, B7)
 - **Live Relative Time Updates:** Timestamps render as `"just now"`, `"5 min ago"`, `"Yesterday"`, or `"3 days ago"`, updating live on the client every 60 seconds without refetching. Hovering displays the full exact timestamp in a tooltip.
@@ -121,11 +121,16 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Initialize & Seed Database
+### 3. Initialize Database (Empty First-Run Behaviour)
 ```bash
-python seed.py
+python init_db.py
 ```
-*Creates `neighborgrid.db` and populates realistic Bengaluru demo accounts (`admin`, `aarav_patel`, `priya_sharma`, `rohan_verma`, etc.) with password `password123`.*
+*Creates `neighborgrid.db` with the 8 standard mutual-aid categories and zero dummy users or posts. To provision an initial verified admin account, set `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` and run `python seed.py`.*
+
+### Required Environment Variables (Production / Render)
+- `SECRET_KEY` (required in production)
+- `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` (if `MAIL_SERVER` is unset in dev, OTPs log to console)
+- `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (optional, for `seed.py` admin provisioning)
 
 ### 4. Run the Test Suite
 ```bash

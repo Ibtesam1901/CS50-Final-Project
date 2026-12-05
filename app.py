@@ -1,12 +1,19 @@
 import os
 import math
 import secrets
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import Flask, flash, redirect, render_template, request, session, jsonify, abort
 from werkzeug.security import check_password_hash, generate_password_hash
 from init_db import init_db
 from db_helper import SQL_PROVIDER
-from helpers import apology, login_required, admin_required, check_commercial_content, check_private_address, is_safe_url, jitter_coordinate
+from config import DEFAULT_CITY, DEFAULT_CENTER, SERVICE_BOUNDS, DAVANGERE_LOCALITIES, is_within_service_area
+from mailer import send_otp_email
+from helpers import (
+    apology, login_required, admin_required, check_commercial_content,
+    check_private_address, is_safe_url, jitter_coordinate,
+    USERNAME_REGEX, EMAIL_REGEX, generate_otp, hash_otp, verify_otp_hash, is_owner_or_admin
+)
 
 # Initialize rate limiting gracefully
 try:
@@ -23,12 +30,17 @@ init_db()
 app = Flask(__name__)
 
 # Production-grade secret key configuration
-app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
+IS_PRODUCTION = bool(os.environ.get("FLASK_ENV") == "production" or os.environ.get("RENDER"))
+env_secret = os.environ.get("SECRET_KEY")
+if IS_PRODUCTION and not env_secret:
+    raise RuntimeError("SECRET_KEY environment variable is required in production")
+app.secret_key = env_secret or secrets.token_hex(32)
 
-# Cookie security settings (HttpOnly, SameSite, Secure if production)
+# Cookie & session security settings
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-if os.environ.get("FLASK_ENV") == "production" or os.environ.get("RENDER"):
+if IS_PRODUCTION:
     app.config["SESSION_COOKIE_SECURE"] = True
 
 # Rate limiting setup
@@ -114,9 +126,21 @@ def inject_notifications():
             user_id
         )
         total = (inc[0]["count"] if inc else 0) + (msgs[0]["count"] if msgs else 0)
-        return {"unread_notifications_count": total}
+        return {
+            "unread_notifications_count": total,
+            "DEFAULT_CENTER": DEFAULT_CENTER,
+            "SERVICE_BOUNDS": SERVICE_BOUNDS,
+            "DAVANGERE_LOCALITIES": DAVANGERE_LOCALITIES,
+            "DEFAULT_CITY": DEFAULT_CITY,
+        }
     except Exception:
-        return {"unread_notifications_count": 0}
+        return {
+            "unread_notifications_count": 0,
+            "DEFAULT_CENTER": DEFAULT_CENTER,
+            "SERVICE_BOUNDS": SERVICE_BOUNDS,
+            "DAVANGERE_LOCALITIES": DAVANGERE_LOCALITIES,
+            "DEFAULT_CITY": DEFAULT_CITY,
+        }
 
 
 # ==============================================================================
@@ -232,6 +256,8 @@ def update_user_location():
         # Range validation
         if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
             return jsonify({"error": "Coordinates out of bounds"}), 400
+        if not is_within_service_area(lat, lng):
+            return jsonify({"error": "NeighborGrid currently serves Davangere, Karnataka only. Please select a Davangere locality."}), 400
     except (ValueError, TypeError):
         return jsonify({"error": "Invalid GPS coordinates"}), 400
 
@@ -582,10 +608,89 @@ def api_thread_messages(post_id):
 # ==============================================================================
 # AUTHENTICATION
 # ==============================================================================
+def _issue_otp(user_id, email, purpose):
+    """
+    Create and email a 6-digit OTP with 60s cooldown and max 5 sends/hour per user.
+    Returns (ok: bool, error_msg: str | None).
+    """
+    recent = db.execute(
+        """SELECT id FROM email_otps
+           WHERE user_id = ? AND purpose = ? AND created_at > datetime('now', '-60 seconds')
+           LIMIT 1""",
+        user_id, purpose
+    )
+    if recent:
+        return False, "Please wait 60 seconds before requesting another code."
+
+    hourly = db.execute(
+        """SELECT COUNT(*) AS cnt FROM email_otps
+           WHERE user_id = ? AND created_at > datetime('now', '-1 hour')""",
+        user_id
+    )
+    if hourly and hourly[0]["cnt"] >= 5:
+        return False, "Too many verification codes requested. Please try again in an hour."
+
+    # Invalidate prior unused OTPs for this purpose
+    db.execute(
+        "UPDATE email_otps SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND purpose = ? AND used_at IS NULL",
+        user_id, purpose
+    )
+
+    otp_code = generate_otp()
+    otp_digest = hash_otp(otp_code, app.secret_key)
+    db.execute(
+        """INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at)
+           VALUES (?, ?, ?, datetime('now', '+10 minutes'))""",
+        user_id, purpose, otp_digest
+    )
+    send_otp_email(email, otp_code, purpose=purpose)
+    return True, None
+
+
+def _verify_otp(user_id, purpose, submitted_otp):
+    """
+    Verify an OTP in constant time. Enforces 10-minute expiry and max 5 wrong attempts.
+    Returns (ok: bool, error_msg: str | None).
+    """
+    rows = db.execute(
+        """SELECT id, otp_hash, attempts,
+                  CASE WHEN expires_at <= datetime('now') THEN 1 ELSE 0 END AS is_expired
+           FROM email_otps
+           WHERE user_id = ? AND purpose = ? AND used_at IS NULL
+           ORDER BY id DESC LIMIT 1""",
+        user_id, purpose
+    )
+    if not rows:
+        return False, "No active verification code found. Please request a new code."
+
+    rec = rows[0]
+    if rec["is_expired"]:
+        db.execute("UPDATE email_otps SET used_at = CURRENT_TIMESTAMP WHERE id = ?", rec["id"])
+        return False, "This verification code has expired. Please request a new one."
+
+    if rec["attempts"] >= 5:
+        db.execute("UPDATE email_otps SET used_at = CURRENT_TIMESTAMP WHERE id = ?", rec["id"])
+        return False, "Too many wrong attempts. This code has been invalidated; please request a new one."
+
+    if not verify_otp_hash(submitted_otp, rec["otp_hash"], app.secret_key):
+        new_attempts = rec["attempts"] + 1
+        if new_attempts >= 5:
+            db.execute(
+                "UPDATE email_otps SET attempts = ?, used_at = CURRENT_TIMESTAMP WHERE id = ?",
+                new_attempts, rec["id"]
+            )
+            return False, "Too many wrong attempts. This code has been invalidated; please request a new one."
+        db.execute("UPDATE email_otps SET attempts = ? WHERE id = ?", new_attempts, rec["id"])
+        return False, f"Invalid verification code. {5 - new_attempts} attempt(s) remaining."
+
+    db.execute("UPDATE email_otps SET used_at = CURRENT_TIMESTAMP WHERE id = ?", rec["id"])
+    return True, None
+
+
 @app.route("/register", methods=["GET", "POST"])
 @limiter.limit("10 per minute")
 def register():
-    """Register user with input validation and password hashing"""
+    """Register user with validation, Davangere service-area check, and email OTP verification."""
     if request.method == "POST":
         if not verify_csrf():
             return apology("Invalid security token", 400)
@@ -604,8 +709,11 @@ def register():
         if not username or not email or not neighborhood or not password:
             return apology("Must provide username, email, neighborhood, and password", 400)
 
-        if len(username) > 30 or len(email) > 80:
-            return apology("Username or email exceeds maximum length limit", 400)
+        if not USERNAME_REGEX.match(username):
+            return apology("Username must be 3-20 characters and contain only letters, numbers, or underscores", 400)
+
+        if not EMAIL_REGEX.match(email) or len(email) > 80:
+            return apology("Please provide a valid email address", 400)
 
         if len(password) < 8:
             return apology("Password must be at least 8 characters long", 400)
@@ -613,8 +721,9 @@ def register():
         if password != confirmation:
             return apology("Passwords do not match", 400)
 
+        # Case-insensitive username uniqueness & email uniqueness
         existing = db.execute(
-            "SELECT id FROM users WHERE username = ? OR email = ?",
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)",
             username, email
         )
         if existing:
@@ -627,39 +736,90 @@ def register():
                 latitude = float(lat_raw)
                 longitude = float(lng_raw)
                 if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
-                    latitude, longitude = None, None
+                    return apology("Invalid coordinates", 400)
+                if not is_within_service_area(latitude, longitude):
+                    return apology("NeighborGrid currently serves Davangere, Karnataka only. Please select a location within Davangere.", 400)
         except ValueError:
             pass
 
         # Hash with werkzeug.security (scrypt)
         pw_hash = generate_password_hash(password)
         user_id = db.execute(
-            """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, email_verified)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)""",
             username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
         )
 
-        session.clear()
-        session["user_id"] = user_id
-        session["username"] = username
-        session["neighborhood"] = neighborhood
-        session["user_loc_name"] = neighborhood
-        session["user_lat"] = latitude
-        session["user_lng"] = longitude
-        session["has_location"] = bool(latitude and longitude)
-        session["is_admin"] = 0
-        session["csrf_token"] = secrets.token_hex(16)
-
-        flash(f"Swagat hai! Welcome to NeighborGrid, {username}!", "success")
-        return redirect("/")
+        _issue_otp(user_id, email, "verify_email")
+        session["pending_verify_email"] = email
+        flash("Account created! Please enter the 6-digit verification code sent to your email.", "info")
+        return redirect("/verify-email")
 
     return render_template("register.html")
 
 
+@app.route("/verify-email", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
+def verify_email():
+    """Verify user's email address with 6-digit OTP."""
+    email = (request.form.get("email") or request.args.get("email") or session.get("pending_verify_email") or "").strip().lower()
+
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+
+        otp_code = request.form.get("otp", "").strip()
+        if not email or not otp_code:
+            return apology("Email and 6-digit verification code are required", 400)
+
+        rows = db.execute("SELECT id, email_verified FROM users WHERE LOWER(email) = LOWER(?)", email)
+        if not rows:
+            return apology("Invalid email or verification code", 400)
+
+        user = rows[0]
+        if user["email_verified"]:
+            flash("Your email is already verified. Please log in.", "info")
+            return redirect("/login")
+
+        ok, err = _verify_otp(user["id"], "verify_email", otp_code)
+        if not ok:
+            return apology(err, 400)
+
+        db.execute("UPDATE users SET email_verified = 1 WHERE id = ?", user["id"])
+        session.pop("pending_verify_email", None)
+        flash("Email verified! You can now log in to NeighborGrid.", "success")
+        return redirect("/login")
+
+    return render_template("verify_email.html", email=email)
+
+
+@app.route("/resend-otp", methods=["POST"])
+@limiter.limit("5 per minute")
+def resend_otp():
+    """Resend email verification OTP with 60s cooldown and 5/hr limit."""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
+
+    email = (request.form.get("email") or session.get("pending_verify_email") or "").strip().lower()
+    if not email:
+        return apology("Email address is required", 400)
+
+    rows = db.execute("SELECT id, email_verified FROM users WHERE LOWER(email) = LOWER(?)", email)
+    if rows and not rows[0]["email_verified"]:
+        ok, err = _issue_otp(rows[0]["id"], email, "verify_email")
+        if not ok:
+            flash(err, "warning")
+            return redirect("/verify-email")
+
+    session["pending_verify_email"] = email
+    flash("If that account is pending verification, a new code has been sent.", "info")
+    return redirect("/verify-email")
+
+
 @app.route("/login", methods=["GET", "POST"])
-@limiter.limit("15 per minute")
+@limiter.limit("10 per minute")
 def login():
-    """Log user in with safe redirect to next URL"""
+    """Log user in with safe redirect to next URL. Blocks unverified & banned users."""
     next_url = request.args.get("next") or request.form.get("next")
     if not is_safe_url(next_url):
         next_url = "/"
@@ -674,7 +834,7 @@ def login():
         if not username or not password:
             return apology("Must provide username and password", 400)
 
-        rows = db.execute("SELECT * FROM users WHERE username = ?", username)
+        rows = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", username)
 
         if len(rows) != 1 or not check_password_hash(rows[0]["hash"], password):
             return apology("Invalid username and/or password", 403)
@@ -683,7 +843,14 @@ def login():
         if user.get("is_banned"):
             return apology("Your account has been suspended for community guidelines violations.", 403)
 
+        if not user.get("email_verified"):
+            session["pending_verify_email"] = user["email"]
+            flash("Please verify your email address before logging in.", "warning")
+            return redirect("/verify-email")
+
+        # Regenerate session on login
         session.clear()
+        session.permanent = True
         session["user_id"] = user["id"]
         session["username"] = user["username"]
         session["neighborhood"] = user["neighborhood"]
@@ -702,6 +869,67 @@ def login():
         return redirect(next_url)
 
     return render_template("login.html", next=next_url)
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
+def forgot_password():
+    """Request a password reset OTP without enumerating accounts."""
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+
+        email = request.form.get("email", "").strip().lower()
+        if email:
+            rows = db.execute("SELECT id, email FROM users WHERE LOWER(email) = LOWER(?)", email)
+            if rows:
+                _issue_otp(rows[0]["id"], rows[0]["email"], "reset_password")
+            session["pending_reset_email"] = email
+
+        flash("If that email exists, we sent a code.", "info")
+        return redirect("/reset-password")
+
+    return render_template("forgot_password.html")
+
+
+@app.route("/reset-password", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
+def reset_password():
+    """Verify password reset OTP and set a new password."""
+    email = (request.form.get("email") or session.get("pending_reset_email") or "").strip().lower()
+
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+
+        otp_code = request.form.get("otp", "").strip()
+        new_password = request.form.get("password")
+        confirmation = request.form.get("confirmation")
+
+        if not email or not otp_code or not new_password:
+            return apology("All fields are required", 400)
+
+        if len(new_password) < 8:
+            return apology("Password must be at least 8 characters long", 400)
+
+        if new_password != confirmation:
+            return apology("Passwords do not match", 400)
+
+        rows = db.execute("SELECT id FROM users WHERE LOWER(email) = LOWER(?)", email)
+        if not rows:
+            return apology("Invalid email or verification code", 400)
+
+        ok, err = _verify_otp(rows[0]["id"], "reset_password", otp_code)
+        if not ok:
+            return apology(err, 400)
+
+        pw_hash = generate_password_hash(new_password)
+        db.execute("UPDATE users SET hash = ? WHERE id = ?", pw_hash, rows[0]["id"])
+        session.pop("pending_reset_email", None)
+        flash("Password updated! You can now log in with your new password.", "success")
+        return redirect("/login")
+
+    return render_template("reset_password.html", email=email)
 
 
 @app.route("/logout", methods=["POST", "GET"])
@@ -780,7 +1008,9 @@ def new_post():
                 latitude = float(lat_raw)
                 longitude = float(lng_raw)
                 if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
-                    latitude, longitude = None, None
+                    return apology("Invalid coordinates", 400)
+                if not is_within_service_area(latitude, longitude):
+                    return apology("NeighborGrid currently serves Davangere, Karnataka only. Please choose a location within Davangere.", 400)
         except ValueError:
             pass
 
@@ -791,9 +1021,9 @@ def new_post():
 
         # B3: Neighborhood locality is explicitly chosen or taken from valid session
         chosen_locality = request.form.get("neighborhood", "").strip()
-        user_neighborhood = chosen_locality or session.get("neighborhood") or "Indiranagar, Bengaluru"
-        if "Current" in user_neighborhood or "Location" in user_neighborhood:
-            user_neighborhood = "Indiranagar, Bengaluru"
+        user_neighborhood = chosen_locality or session.get("neighborhood") or "Vidyanagar, Davangere"
+        if "Current" in user_neighborhood or "Location" in user_neighborhood or "Bengaluru" in user_neighborhood:
+            user_neighborhood = "Vidyanagar, Davangere"
         post_id = db.execute(
             """INSERT INTO posts (user_id, post_type, category_id, title, description, urgency, neighborhood, location_details, latitude, longitude, expires_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -814,7 +1044,7 @@ def post_detail(post_id):
     direct messages thread, ratings, and contextual CTA.
     """
     posts = db.execute(
-        """SELECT p.*, c.name AS category, c.icon AS category_icon, u.username, u.email, u.phone, u.created_at AS user_joined
+        """SELECT p.*, c.name AS category, c.icon AS category_icon, u.username, u.created_at AS user_joined
            FROM posts p
            JOIN users u ON u.id = p.user_id
            JOIN categories c ON c.id = p.category_id
@@ -856,11 +1086,11 @@ def post_detail(post_id):
     poster_avg_rating = round(poster_stats[0]["avg_rating"], 1) if (poster_stats and poster_stats[0]["avg_rating"]) else None
     poster_rating_count = poster_stats[0]["rating_count"] if poster_stats else 0
 
-    # Owner view of responses
+    # Owner view of responses (username only; never expose email/phone)
     responses = []
     if is_owner:
         responses = db.execute(
-            """SELECT m.*, u.username, u.email, u.phone
+            """SELECT m.*, u.username
                FROM matches m
                JOIN users u ON u.id = m.responder_id
                WHERE m.post_id = ?
@@ -878,11 +1108,10 @@ def post_detail(post_id):
         if match_rows:
             user_match = match_rows[0]
 
-    # Check for accepted match to reveal contact details and in-app chat
-    # STRICT SERVER-SIDE ENFORCEMENT: Contact details are ONLY selected if match is accepted!
+    # Check for accepted match to unlock in-app chat (username only; never expose email/phone)
     accepted_match = None
     acc_rows = db.execute(
-        """SELECT m.*, u.username AS responder_username, u.email AS responder_email, u.phone AS responder_phone
+        """SELECT m.*, u.username AS responder_username
            FROM matches m
            JOIN users u ON u.id = m.responder_id
            WHERE m.post_id = ? AND m.status = 'accepted'""",

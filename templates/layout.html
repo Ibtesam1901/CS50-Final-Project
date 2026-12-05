@@ -159,18 +159,15 @@
                         </button>
                     </div>
 
-                    <!-- Manual Bengaluru Locality Fallback (Always accessible or shows on timeout/denial) -->
+                    <!-- Manual Davangere Locality Fallback (Always accessible or shows on timeout/denial) -->
                     <div class="border-top pt-3 text-start">
-                        <label for="manualLocalitySelect" class="form-label small fw-semibold text-muted">Or pick your locality manually:</label>
+                        <label for="manualLocalitySelect" class="form-label small fw-semibold text-muted">Or pick your Davangere locality manually:</label>
                         <div class="input-group mb-2">
                             <select class="form-select form-select-sm" id="manualLocalitySelect">
-                                <option value="" disabled selected>Select Bengaluru Area...</option>
-                                <option value="12.9784,77.6408,Indiranagar, Bengaluru">Indiranagar (100ft / 12th Main)</option>
-                                <option value="12.9352,77.6245,Koramangala, Bengaluru">Koramangala (4th / 5th Block)</option>
-                                <option value="12.9121,77.6446,HSR Layout, Bengaluru">HSR Layout (Sector 1-7)</option>
-                                <option value="12.9250,77.5938,Jayanagar, Bengaluru">Jayanagar (4th / 9th Block)</option>
-                                <option value="12.9698,77.7500,Whitefield, Bengaluru">Whitefield (ITPL / Hope Farm)</option>
-                                <option value="12.9716,77.5946,Central Bengaluru, Bengaluru">Central Bengaluru (MG Road / Richmond)</option>
+                                <option value="" disabled selected>Select Davangere Area...</option>
+                                {% for loc in DAVANGERE_LOCALITIES %}
+                                <option value="{{ loc.lat }},{{ loc.lng }},{{ loc.name }}">{{ loc.name }}</option>
+                                {% endfor %}
                             </select>
                             <button class="btn btn-outline-success btn-sm" type="button" id="applyManualLocBtn">
                                 Set Area
@@ -284,7 +281,7 @@
                                 locationHandled = true;
                                 grantBtn.innerHTML = '<i class="fa-solid fa-clock me-1 text-warning"></i> Location timed out';
                                 grantBtn.disabled = false;
-                                alert("Location detection took too long. Please pick your Bengaluru locality from the dropdown below!");
+                                alert("Location detection took too long. Please pick your Davangere locality from the dropdown below!");
                             }
                         }, 8000);
 
@@ -303,7 +300,7 @@
                                     if (geoRes.ok) {
                                         const geoData = await geoRes.json();
                                         const addr = geoData.address || {};
-                                        localityName = addr.suburb || addr.neighbourhood || addr.residential || addr.city || addr.state_district || "Bengaluru Area";
+                                        localityName = addr.suburb || addr.neighbourhood || addr.residential || addr.city || addr.state_district || "Davangere Area";
                                         if (addr.city && localityName !== addr.city) {
                                             localityName += `, ${addr.city}`;
                                         }

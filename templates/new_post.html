@@ -104,11 +104,11 @@
                             </div>
                             <div class="col-md-3 col-6">
                                 <label for="latitude" class="form-label small fw-semibold">Latitude</label>
-                                <input class="form-control form-control-sm" id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 12.9784">
+                                <input class="form-control form-control-sm" id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 14.4644">
                             </div>
                             <div class="col-md-3 col-6">
                                 <label for="longitude" class="form-label small fw-semibold">Longitude</label>
-                                <input class="form-control form-control-sm" id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 77.6408">
+                                <input class="form-control form-control-sm" id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 75.9218">
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -122,16 +122,11 @@
                     <!-- Locality & Expiry Date (B3 Fix: Required Locality Selection) -->
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label for="neighborhood_select" class="form-label fw-semibold">Bengaluru Locality / Mohalla <span class="text-danger">*</span></label>
+                            <label for="neighborhood_select" class="form-label fw-semibold">Davangere Locality / Mohalla <span class="text-danger">*</span></label>
                             <select class="form-select" id="neighborhood_select" name="neighborhood" required>
-                                <option value="Indiranagar, Bengaluru" {% if session.get('neighborhood') == 'Indiranagar, Bengaluru' %}selected{% endif %}>Indiranagar, Bengaluru</option>
-                                <option value="Koramangala, Bengaluru" {% if session.get('neighborhood') == 'Koramangala, Bengaluru' %}selected{% endif %}>Koramangala, Bengaluru</option>
-                                <option value="HSR Layout, Bengaluru" {% if session.get('neighborhood') == 'HSR Layout, Bengaluru' %}selected{% endif %}>HSR Layout, Bengaluru</option>
-                                <option value="Jayanagar, Bengaluru" {% if session.get('neighborhood') == 'Jayanagar, Bengaluru' %}selected{% endif %}>Jayanagar, Bengaluru</option>
-                                <option value="Whitefield, Bengaluru" {% if session.get('neighborhood') == 'Whitefield, Bengaluru' %}selected{% endif %}>Whitefield, Bengaluru</option>
-                                <option value="Malleshwaram, Bengaluru" {% if session.get('neighborhood') == 'Malleshwaram, Bengaluru' %}selected{% endif %}>Malleshwaram, Bengaluru</option>
-                                <option value="BTM Layout, Bengaluru" {% if session.get('neighborhood') == 'BTM Layout, Bengaluru' %}selected{% endif %}>BTM Layout, Bengaluru</option>
-                                <option value="JP Nagar, Bengaluru" {% if session.get('neighborhood') == 'JP Nagar, Bengaluru' %}selected{% endif %}>JP Nagar, Bengaluru</option>
+                                {% for loc in DAVANGERE_LOCALITIES %}
+                                <option value="{{ loc.name }}" {% if session.get('neighborhood') == loc.name %}selected{% endif %}>{{ loc.name }}</option>
+                                {% endfor %}
                             </select>
                             <div class="form-text">Choose the active mohalla where this aid request or offer belongs.</div>
                         </div>

@@ -263,37 +263,17 @@
                 </div>
                 {% endif %}
 
-                <!-- Privacy & Contact Exchange Box (Only revealed if matched/accepted) -->
+                <!-- Help Connection Confirmed (In-App Chat Unlocked, Phone/Email Stay Private) -->
                 {% if accepted_match %}
                     {% if is_owner or is_accepted_responder %}
                     <div class="alert alert-success p-3 border-2 mb-4">
-                        <div class="d-flex align-items-center gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2 mb-1">
                             <i class="fa-solid fa-handshake-angle text-success fs-4"></i>
                             <h5 class="alert-heading fw-bold mb-0">Help Connection Confirmed!</h5>
                         </div>
-                        <p class="small mb-2 text-dark">
-                            Both parties agreed to connect. In accordance with NeighborGrid privacy principles, direct contact details are revealed below:
+                        <p class="small mb-0 text-dark">
+                            Both <strong>{{ post.username }}</strong> and <strong>{{ accepted_match.responder_username }}</strong> agreed to connect. Coordinate safely using the private in-app chat below—personal phone numbers and emails remain private.
                         </p>
-                        <div class="row g-2 mt-1">
-                            <div class="col-md-6">
-                                <div class="bg-white p-2 rounded border">
-                                    <strong class="d-block small text-muted">Post Creator ({{ post.username }})</strong>
-                                    <div><i class="fa-solid fa-envelope me-1 text-primary"></i> {{ post.email }}</div>
-                                    {% if post.phone %}
-                                    <div><i class="fa-solid fa-phone me-1 text-success"></i> {{ post.phone }}</div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="bg-white p-2 rounded border">
-                                    <strong class="d-block small text-muted">Accepted Helper ({{ accepted_match.responder_username }})</strong>
-                                    <div><i class="fa-solid fa-envelope me-1 text-primary"></i> {{ accepted_match.responder_email }}</div>
-                                    {% if accepted_match.responder_phone %}
-                                    <div><i class="fa-solid fa-phone me-1 text-success"></i> {{ accepted_match.responder_phone }}</div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
                     </div>
                     {% endif %}
                 {% endif %}

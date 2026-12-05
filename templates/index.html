@@ -10,7 +10,7 @@
             <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold mb-2 shadow-sm" id="localityBadge">
                 <i class="fa-solid fa-location-crosshairs me-1 text-danger" aria-hidden="true"></i> 
                 <span id="localityDisplay">
-                    {{ user_loc_name if user_loc_name else "Bengaluru Locality" }}
+                    {{ user_loc_name if user_loc_name else "Davangere, Karnataka" }}
                 </span>
             </span>
             <h1 class="display-5 fw-bold mb-2">
@@ -329,9 +329,11 @@
     let currentLat = {{ user_lat|tojson if user_lat else 'null' }};
     let currentLng = {{ user_lng|tojson if user_lng else 'null' }};
 
-    // Fallback coordinates for Bengaluru center
-    const defaultLat = 12.9716;
-    const defaultLng = 77.5946;
+    // Default center & zoom for Davangere, Karnataka from central config
+    const DEFAULT_CENTER = {{ DEFAULT_CENTER|tojson }};
+    const SERVICE_BOUNDS = {{ SERVICE_BOUNDS|tojson }};
+    const defaultLat = DEFAULT_CENTER.lat;
+    const defaultLng = DEFAULT_CENTER.lng;
 
     function initMap() {
         if (map) return;
@@ -339,7 +341,7 @@
         const centerLat = currentLat || defaultLat;
         const centerLng = currentLng || defaultLng;
 
-        map = L.map('neighborhoodMap').setView([centerLat, centerLng], currentLat ? 14 : 12);
+        map = L.map('neighborhoodMap').setView([centerLat, centerLng], currentLat ? 14 : DEFAULT_CENTER.zoom);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap contributors | NeighborGrid'
