@@ -106,9 +106,16 @@ def verify_csrf():
 # Context processor for global unread notifications count
 @app.context_processor
 def inject_notifications():
+    base_ctx = {
+        "unread_notifications_count": 0,
+        "DEFAULT_CENTER": DEFAULT_CENTER,
+        "SERVICE_BOUNDS": SERVICE_BOUNDS,
+        "DAVANGERE_LOCALITIES": DAVANGERE_LOCALITIES,
+        "DEFAULT_CITY": DEFAULT_CITY,
+    }
     user_id = session.get("user_id")
     if not user_id:
-        return {"unread_notifications_count": 0}
+        return base_ctx
     try:
         # Pending incoming responses to user's posts
         inc = db.execute(
