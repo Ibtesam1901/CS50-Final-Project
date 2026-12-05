@@ -1,24 +1,30 @@
 """
 Email delivery helper for NeighborGrid OTP verification & password reset.
-Uses smtplib when MAIL_SERVER is configured; otherwise logs OTPs to console for dev/testing.
-Never logs OTPs when MAIL_SERVER is set.
+Supports:
+1. Resend HTTPS API (RESEND_API_KEY) - works on Render Free Tier where SMTP ports are blocked.
+2. Standard SMTP (MAIL_SERVER, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM).
+3. Dev/test console logging when neither is configured.
+Never logs OTPs when an email provider is configured.
 """
 
+import json
 import os
 import smtplib
+import urllib.request
 from email.message import EmailMessage
 
 
 def send_otp_email(to_email, otp_code, purpose="verify_email"):
     """
     Send a 6-digit OTP to `to_email`.
-    Returns True on success (or dev console fallback), False on SMTP failure.
+    Returns True on success (or dev console fallback), False on failure.
     """
+    resend_api_key = os.environ.get("RESEND_API_KEY", "").strip()
     mail_server = os.environ.get("MAIL_SERVER", "").strip()
     mail_port = int(os.environ.get("MAIL_PORT", "587"))
     mail_username = os.environ.get("MAIL_USERNAME", "").strip()
     mail_password = os.environ.get("MAIL_PASSWORD", "")
-    mail_from = os.environ.get("MAIL_FROM", mail_username or "noreply@neighborgrid.in").strip()
+    mail_from = os.environ.get("MAIL_FROM", mail_username or "onboarding@resend.dev").strip()
 
     if purpose == "reset_password":
         subject = "NeighborGrid - Password Reset Code"
@@ -38,11 +44,36 @@ def send_otp_email(to_email, otp_code, purpose="verify_email"):
             f"- NeighborGrid (Davangere Mohalla)"
         )
 
+    # 1. HTTPS Email API (Resend) - works on Render Free Tier
+    if resend_api_key:
+        payload = json.dumps({
+            "from": mail_from,
+            "to": [to_email],
+            "subject": subject,
+            "text": body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {resend_api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return 200 <= resp.status < 300
+        except Exception as exc:
+            print(f"[MAILER ERROR] Resend API failed for {purpose} to {to_email}: {exc}")
+            return False
+
+    # 2. Console fallback for dev/tests
     if not mail_server:
-        # Development / test mode: log to console
         print(f"[DEV MAILER] To: {to_email} | Purpose: {purpose} | OTP: {otp_code}")
         return True
 
+    # 3. Standard SMTP
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = mail_from
@@ -57,6 +88,5 @@ def send_otp_email(to_email, otp_code, purpose="verify_email"):
             server.send_message(msg)
         return True
     except Exception as exc:
-        # Never log the OTP code when MAIL_SERVER is set
         print(f"[MAILER ERROR] Failed to send {purpose} email to {to_email}: {exc}")
         return False
