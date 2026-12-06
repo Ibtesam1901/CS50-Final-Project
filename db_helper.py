@@ -1,40 +1,107 @@
-import sqlite3
 import os
+import re
+import sqlite3
+
+
+def normalize_database_url(raw_url):
+    """Normalize Render's postgres:// or postgresql:// URL for SQLAlchemy + psycopg."""
+    if not raw_url:
+        return None
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
+def _translate_sql_for_postgres(sql):
+    """Translate SQLite-specific idioms (datetime('now', ...), ? placeholders) to Postgres."""
+    # datetime('now', '-14 days') -> (NOW() AT TIME ZONE 'UTC' - INTERVAL '14 days')
+    sql = re.sub(
+        r"datetime\(\s*'now'\s*,\s*'(-?\d+)\s+(seconds?|minutes?|hours?|days?)'\s*\)",
+        lambda m: f"(NOW() AT TIME ZONE 'UTC' + INTERVAL '{m.group(1)} {m.group(2)}')",
+        sql,
+        flags=re.IGNORECASE,
+    )
+    sql = re.sub(
+        r"datetime\(\s*'now'\s*\)",
+        "(NOW() AT TIME ZONE 'UTC')",
+        sql,
+        flags=re.IGNORECASE,
+    )
+    return sql
+
 
 class SQL:
     """
-    Drop-in replacement for cs50.SQL using Python's built-in sqlite3.
-    Matches the exact interface:
-        db = SQL("sqlite:///neighborgrid.db")
-        rows = db.execute("SELECT ... WHERE id = ?", user_id)
-    Returns:
-        - List of dicts for SELECT queries: [{'col1': val1, ...}]
-        - lastrowid (int) for INSERT queries
-        - rowcount (int) for UPDATE / DELETE queries
+    Unified database wrapper supporting PostgreSQL (via DATABASE_URL + SQLAlchemy)
+    and local SQLite (when DATABASE_URL is unset).
     """
-    def __init__(self, url):
-        if url.startswith("sqlite:///"):
-            self.db_path = url[len("sqlite:///"):]
-        elif url.startswith("sqlite://"):
-            self.db_path = url[len("sqlite://"):]
-        else:
-            self.db_path = url
 
-    def _get_connection(self):
+    def __init__(self, url=None):
+        env_db_url = os.environ.get("DATABASE_URL", "").strip()
+        if env_db_url and (not url or "neighborgrid.db" in url):
+            self.pg_url = normalize_database_url(env_db_url)
+            self.backend = "postgres"
+            from sqlalchemy import create_engine
+            self.engine = create_engine(self.pg_url, pool_pre_ping=True)
+            self.db_path = None
+        else:
+            self.backend = "sqlite"
+            self.engine = None
+            raw = url or os.environ.get("DATABASE_PATH", "neighborgrid.db")
+            if raw.startswith("sqlite:///"):
+                self.db_path = raw[len("sqlite:///"):]
+            elif raw.startswith("sqlite://"):
+                self.db_path = raw[len("sqlite://"):]
+            else:
+                self.db_path = raw
+
+    def _get_sqlite_connection(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
 
     def execute(self, sql, *args):
-        # Flatten tuple if single tuple/list passed as positional argument
         params = args
         if len(args) == 1 and isinstance(args[0], (list, tuple)):
             params = args[0]
 
         sql_trimmed = sql.strip().upper()
 
-        conn = self._get_connection()
+        if self.backend == "postgres":
+            from sqlalchemy import text
+            pg_sql = _translate_sql_for_postgres(sql)
+            # Replace ? placeholders with :p0, :p1, ...
+            bind_params = {}
+            idx = 0
+            out_parts = []
+            for ch in pg_sql:
+                if ch == "?":
+                    key = f"p{idx}"
+                    out_parts.append(f":{key}")
+                    bind_params[key] = params[idx]
+                    idx += 1
+                else:
+                    out_parts.append(ch)
+            pg_sql_bound = "".join(out_parts)
+
+            if sql_trimmed.startswith("INSERT") and "RETURNING" not in sql_trimmed:
+                pg_sql_bound = pg_sql_bound.rstrip().rstrip(";") + " RETURNING id"
+
+            with self.engine.begin() as conn:
+                result = conn.execute(text(pg_sql_bound), bind_params)
+                if sql_trimmed.startswith("SELECT") or sql_trimmed.startswith("WITH") or "RETURNING" in pg_sql_bound.upper():
+                    if sql_trimmed.startswith("INSERT"):
+                        row = result.fetchone()
+                        return row[0] if row else None
+                    return [dict(r) for r in result.mappings().all()]
+                return result.rowcount
+
+        # SQLite path
+        conn = self._get_sqlite_connection()
         try:
             cursor = conn.cursor()
             cursor.execute(sql, params)
@@ -56,9 +123,5 @@ class SQL:
         finally:
             conn.close()
 
-# If cs50 library is available, use it; otherwise fallback to the pure sqlite3 SQL class
-try:
-    from cs50 import SQL as CS50_SQL
-    SQL_PROVIDER = CS50_SQL
-except ImportError:
-    SQL_PROVIDER = SQL
+
+SQL_PROVIDER = SQL

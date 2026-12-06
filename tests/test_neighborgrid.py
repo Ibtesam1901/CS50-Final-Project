@@ -308,6 +308,43 @@ def test_health_endpoint(client):
     assert res.json["status"] == "healthy"
 
 
+def test_healthz_endpoint(client):
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    assert res.json["status"] == "ok"
+    assert res.json["db"] == "connected"
+
+
+def test_stale_session_clears_and_redirects(client):
+    with client.session_transaction() as sess:
+        sess["user_id"] = 99999999
+        sess["username"] = "ghost_user"
+    res = client.get("/dashboard", follow_redirects=False)
+    assert res.status_code == 302
+    assert "/login" in res.headers["Location"]
+
+
+def test_idempotent_init_db():
+    from init_db import init_db
+    init_db()
+    init_db()
+
+
+def test_custom_error_pages(client):
+    res_404 = client.get("/nonexistent-page-xyz-123")
+    assert res_404.status_code == 404
+    assert b"404" in res_404.data
+
+    u = _create_user("nonadmin", is_admin=0)
+    with client.session_transaction() as sess:
+        sess["user_id"] = u["id"]
+        sess["username"] = u["username"]
+        sess["is_admin"] = 0
+    res_403 = client.get("/admin/reports")
+    assert res_403.status_code == 403
+    assert b"403" in res_403.data
+
+
 def test_map_page_and_post_detail_map_and_chat_ui(client):
     # Dedicated /map page works even with 0 or more posts
     res_map = client.get("/map")

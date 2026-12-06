@@ -58,12 +58,27 @@ else:
             return decorator
     limiter = DummyLimiter()
 
-# Ensure responses aren't cached
+# Cache-busting asset version (Render commit SHA or CSS mtime)
+def _compute_asset_version():
+    sha = os.environ.get("RENDER_GIT_COMMIT", "").strip()
+    if sha:
+        return sha[:8]
+    try:
+        return str(int(os.path.getmtime(os.path.join(app.root_path, "static", "css", "theme.css"))))
+    except OSError:
+        return "1"
+
+ASSET_VERSION = _compute_asset_version()
+
+# Ensure responses aren't cached for HTML, but allow caching for versioned static assets
 @app.after_request
 def after_request(response):
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    response.headers["Expires"] = 0
-    response.headers["Pragma"] = "no-cache"
+    if request.path.startswith("/static/") and request.args.get("v"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Expires"] = 0
+        response.headers["Pragma"] = "no-cache"
     return response
 
 # Connect to database (configurable path)
@@ -85,11 +100,21 @@ def haversine_km(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return round(R * c, 2)
 
-# CSRF helper generator
+# CSRF helper generator & stale-session guard
 @app.before_request
-def ensure_csrf_token():
+def ensure_csrf_token_and_valid_session():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(16)
+
+    uid = session.get("user_id")
+    if uid and not request.path.startswith("/static/") and request.endpoint not in ("health", "healthz", "logout"):
+        rows = db.execute("SELECT id, is_banned FROM users WHERE id = ?", uid)
+        if not rows or rows[0].get("is_banned"):
+            session.clear()
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Session expired", "action": "stop_polling"}), 401
+            flash("Your session expired. Please log in again.", "info")
+            return redirect("/login")
 
 
 def verify_csrf():
@@ -111,6 +136,7 @@ def inject_notifications():
         "SERVICE_BOUNDS": SERVICE_BOUNDS,
         "DAVANGERE_LOCALITIES": DAVANGERE_LOCALITIES,
         "DEFAULT_CITY": DEFAULT_CITY,
+        "ASSET_VERSION": ASSET_VERSION,
     }
     user_id = session.get("user_id")
     if not user_id:
@@ -156,6 +182,16 @@ def inject_notifications():
 def health():
     """Lightweight 200 OK endpoint for Render uptime pingers to prevent sleep"""
     return jsonify({"status": "healthy", "service": "NeighborGrid", "uptime": "active"}), 200
+
+
+@app.route("/healthz")
+def healthz():
+    """Readiness healthcheck verifying database connectivity for zero-downtime deploys."""
+    try:
+        db.execute("SELECT 1 AS ok")
+        return jsonify({"status": "ok", "db": "connected"}), 200
+    except Exception:
+        return jsonify({"status": "error", "db": "unavailable"}), 503
 
 
 # ==============================================================================
@@ -1613,6 +1649,11 @@ def admin_ban_user(user_id):
 # ==============================================================================
 # CUSTOM ERROR HANDLERS (404, 500)
 # ==============================================================================
+@app.errorhandler(403)
+def forbidden(e):
+    return render_template("403.html"), 403
+
+
 @app.errorhandler(404)
 def not_found_error(error):
     return render_template("404.html"), 404
