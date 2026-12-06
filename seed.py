@@ -30,8 +30,8 @@ def seed():
         if not existing:
             pw_hash = generate_password_hash(admin_password)
             db.execute(
-                """INSERT INTO users (username, email, hash, neighborhood, pincode, bio, latitude, longitude, is_admin, email_verified)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)""",
+                """INSERT INTO users (username, email, hash, neighborhood, pincode, bio, latitude, longitude, is_admin)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)""",
                 admin_username,
                 admin_email,
                 pw_hash,

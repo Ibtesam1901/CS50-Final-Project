@@ -26,7 +26,7 @@ def init_db():
         except Exception as e:
             print("Notice on updated_at:", e)
 
-    # 2. Ensure is_banned and email_verified columns exist in users table
+    # 2. Ensure is_banned column exists in users table
     cursor.execute("PRAGMA table_info(users);")
     u_columns = [col[1] for col in cursor.fetchall()]
     if "is_banned" not in u_columns:
@@ -34,11 +34,9 @@ def init_db():
             cursor.execute("ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0;")
         except Exception as e:
             print("Notice on is_banned:", e)
-    if "email_verified" not in u_columns:
-        try:
-            cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0;")
-        except Exception as e:
-            print("Notice on email_verified:", e)
+
+    # Safely drop legacy email_otps table if it exists (email/OTP verification removed)
+    cursor.execute("DROP TABLE IF EXISTS email_otps;")
 
     # 3. Ensure idempotency_key and read_at exist in messages table
     cursor.execute("PRAGMA table_info(messages);")
@@ -72,7 +70,6 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_post ON messages(post_id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(post_id, id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id, is_read);")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_email_otps_user ON email_otps(user_id, purpose, created_at);")
 
     conn.commit()
     conn.close()

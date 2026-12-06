@@ -8,7 +8,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 from helpers import (
     check_commercial_content, check_private_address, jitter_coordinate,
-    is_safe_url, generate_otp, hash_otp
+    is_safe_url
 )
 from config import is_within_service_area, DEFAULT_CENTER
 from app import app, db, haversine_km
@@ -22,17 +22,17 @@ def client():
         yield client
 
 
-def _create_user(prefix="u", verified=1, is_admin=0):
+def _create_user(prefix="u", is_admin=0):
     uid_tag = uuid.uuid4().hex[:8]
     username = f"{prefix}_{uid_tag}"
     email = f"{username}@example.com"
     phone = f"+91 90000 {uid_tag[:5]}"
     pw_hash = generate_password_hash("password123")
     user_id = db.execute(
-        """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, latitude, longitude, is_admin, email_verified)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, latitude, longitude, is_admin)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         username, email, pw_hash, "Vidyanagar, Davangere", "577005", phone,
-        14.4535, 75.9180, is_admin, verified
+        14.4535, 75.9180, is_admin
     )
     return {"id": user_id, "username": username, "email": email, "phone": phone}
 
@@ -142,7 +142,7 @@ def test_is_safe_url():
 
 
 # ==============================================================================
-# 3. AUTHENTICATION: OTP, COOLDOWN, EXPIRY, ATTEMPTS, RESET, UNIQUENESS
+# 3. AUTHENTICATION: REGISTER, LOGIN, UNIQUENESS, LEGACY USERS, REMOVED ROUTES
 # ==============================================================================
 def test_username_case_insensitive_uniqueness(client):
     u = _create_user("CaseTest")
@@ -161,119 +161,76 @@ def test_username_case_insensitive_uniqueness(client):
     assert b"already registered" in res.data
 
 
-def test_unverified_login_blocked_and_otp_success(client):
-    u = _create_user("unver", verified=0)
-    client.get("/login")
+def test_register_then_login_immediately(client):
+    uname = f"fresh_{uuid.uuid4().hex[:6]}"
+    client.get("/register")
     with client.session_transaction() as sess:
         sess["csrf_token"] = "tok"
 
-    # Unverified login redirects to /verify-email
+    # Register -> logs in immediately (no email verification)
+    res = client.post("/register", data={
+        "csrf_token": "tok",
+        "username": uname,
+        "email": f"{uname}@example.com",
+        "neighborhood": "Vidyanagar, Davangere",
+        "password": "password123",
+        "confirmation": "password123",
+    })
+    assert res.status_code == 302
+    assert res.headers["Location"].endswith("/")
+
+    # Log out and log back in immediately
+    client.get("/logout")
+    client.get("/login")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    res2 = client.post("/login", data={
+        "csrf_token": "tok",
+        "username": uname,
+        "password": "password123",
+    })
+    assert res2.status_code == 302
+    assert res2.headers["Location"].endswith("/")
+
+
+def test_wrong_password_rejected(client):
+    u = _create_user("wpw")
+    client.get("/login")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    res = client.post("/login", data={
+        "csrf_token": "tok",
+        "username": u["username"],
+        "password": "wrongpassword",
+    })
+    assert res.status_code == 403
+
+
+def test_legacy_unverified_user_can_still_login(client):
+    u = _create_user("legacy")
+    # Simulate legacy row with email_verified = 0 if column exists
+    try:
+        db.execute("UPDATE users SET email_verified = 0 WHERE id = ?", u["id"])
+    except Exception:
+        pass
+
+    client.get("/login")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
     res = client.post("/login", data={
         "csrf_token": "tok",
         "username": u["username"],
         "password": "password123",
     })
     assert res.status_code == 302
-    assert "/verify-email" in res.headers["Location"]
-
-    # Insert valid OTP and verify
-    otp = generate_otp()
-    db.execute(
-        "INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at) VALUES (?, 'verify_email', ?, datetime('now', '+10 minutes'))",
-        u["id"], hash_otp(otp, app.secret_key)
-    )
-    res2 = client.post("/verify-email", data={
-        "csrf_token": "tok",
-        "email": u["email"],
-        "otp": otp,
-    })
-    assert res2.status_code == 302
-    assert "/login" in res2.headers["Location"]
-
-    # Now login succeeds
-    res3 = client.post("/login", data={
-        "csrf_token": "tok",
-        "username": u["username"],
-        "password": "password123",
-    })
-    assert res3.status_code == 302
-    assert res3.headers["Location"].endswith("/")
+    assert res.headers["Location"].endswith("/")
 
 
-def test_wrong_otp_attempt_limit(client):
-    u = _create_user("att", verified=0)
-    otp = generate_otp()
-    db.execute(
-        "INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at) VALUES (?, 'verify_email', ?, datetime('now', '+10 minutes'))",
-        u["id"], hash_otp(otp, app.secret_key)
-    )
-    with client.session_transaction() as sess:
-        sess["csrf_token"] = "tok"
-
-    for _ in range(5):
-        r = client.post("/verify-email", data={"csrf_token": "tok", "email": u["email"], "otp": "000000" if otp != "000000" else "111111"})
-        assert r.status_code == 400
-
-    # Even the right OTP is now invalidated
-    r_final = client.post("/verify-email", data={"csrf_token": "tok", "email": u["email"], "otp": otp})
-    assert r_final.status_code == 400
-
-
-def test_expired_otp_rejected(client):
-    u = _create_user("exp", verified=0)
-    otp = generate_otp()
-    db.execute(
-        "INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at) VALUES (?, 'verify_email', ?, datetime('now', '-1 minutes'))",
-        u["id"], hash_otp(otp, app.secret_key)
-    )
-    with client.session_transaction() as sess:
-        sess["csrf_token"] = "tok"
-
-    res = client.post("/verify-email", data={"csrf_token": "tok", "email": u["email"], "otp": otp})
-    assert res.status_code == 400
-    assert b"expired" in res.data
-
-
-def test_resend_otp_cooldown(client):
-    u = _create_user("cool", verified=0)
-    db.execute(
-        "INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at) VALUES (?, 'verify_email', ?, datetime('now', '+10 minutes'))",
-        u["id"], hash_otp("123456", app.secret_key)
-    )
-    with client.session_transaction() as sess:
-        sess["csrf_token"] = "tok"
-
-    res = client.post("/resend-otp", data={"csrf_token": "tok", "email": u["email"]}, follow_redirects=True)
-    assert res.status_code == 200
-    assert b"60 seconds" in res.data
-
-
-def test_password_reset_flow(client):
-    u = _create_user("rst", verified=1)
-    with client.session_transaction() as sess:
-        sess["csrf_token"] = "tok"
-
-    # Generic response on forgot-password
-    r1 = client.post("/forgot-password", data={"csrf_token": "tok", "email": u["email"]}, follow_redirects=True)
-    assert r1.status_code == 200
-    assert b"If that email exists, we sent a code" in r1.data
-
-    # Issue known reset OTP and reset password
-    otp = generate_otp()
-    db.execute("UPDATE email_otps SET used_at = CURRENT_TIMESTAMP WHERE user_id = ?", u["id"])
-    db.execute(
-        "INSERT INTO email_otps (user_id, purpose, otp_hash, expires_at) VALUES (?, 'reset_password', ?, datetime('now', '+10 minutes'))",
-        u["id"], hash_otp(otp, app.secret_key)
-    )
-    r2 = client.post("/reset-password", data={
-        "csrf_token": "tok",
-        "email": u["email"],
-        "otp": otp,
-        "password": "newpassword123",
-        "confirmation": "newpassword123",
-    })
-    assert r2.status_code == 302
-    assert "/login" in r2.headers["Location"]
+def test_removed_otp_routes_return_404(client):
+    assert client.get("/verify-email").status_code == 404
+    assert client.post("/resend-otp").status_code == 404
+    assert client.get("/forgot-password").status_code == 404
+    assert client.get("/reset-password").status_code == 404
 
 
 # ==============================================================================

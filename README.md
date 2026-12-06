@@ -12,7 +12,7 @@ In urban Indian neighborhoods, apartment societies, and residential colonies (*m
 
 **NeighborGrid** is a production-grade, hyperlocal mutual-aid web platform designed to foster community solidarity. It operates on a strict **non-commercial, neighbor-to-neighbor policy**: no buying, selling, renting, or cash exchanges are permitted. Everything shared is through grassroots goodwill.
 
-The platform is localized for **Davangere, Karnataka** (*Mohalla Feed*, *Ghar Ka Samaan*, across Vidyanagar, MCC A & B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, and Shamanur Road), featuring live short polling updates, email OTP verification, strict contact privacy, real-time walking distance calculations, private in-app coordination chat, star ratings, and community moderation.
+The platform is localized for **Davangere, Karnataka** (*Mohalla Feed*, *Ghar Ka Samaan*, across Vidyanagar, MCC A & B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, and Shamanur Road), featuring live short polling updates, strict contact privacy, real-time walking distance calculations, private in-app coordination chat, star ratings, and community moderation.
 
 ---
 
@@ -129,7 +129,6 @@ python init_db.py
 
 ### Required Environment Variables (Production / Render)
 - `SECRET_KEY` (required in production)
-- `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` (if `MAIL_SERVER` is unset in dev, OTPs log to console)
 - `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (optional, for `seed.py` admin provisioning)
 
 ### 4. Run the Test Suite

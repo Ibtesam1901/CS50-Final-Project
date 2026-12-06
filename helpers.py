@@ -1,8 +1,5 @@
 import re
 import os
-import hmac
-import hashlib
-import secrets
 import sqlite3
 from urllib.parse import urlparse, urljoin
 from functools import wraps
@@ -167,29 +164,10 @@ def admin_required(f):
 
 
 # ==============================================================================
-# 6. VALIDATION, OTP CRYPTO & OWNERSHIP HELPERS
+# 6. VALIDATION & OWNERSHIP HELPERS
 # ==============================================================================
 USERNAME_REGEX = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def generate_otp():
-    """Generate a cryptographically secure 6-digit OTP."""
-    return f"{secrets.randbelow(1_000_000):06d}"
-
-
-def hash_otp(otp_code, secret_key):
-    """Hash a 6-digit OTP using HMAC-SHA256 with the application secret key."""
-    key = secret_key if isinstance(secret_key, bytes) else str(secret_key).encode("utf-8")
-    return hmac.new(key, str(otp_code).encode("utf-8"), hashlib.sha256).hexdigest()
-
-
-def verify_otp_hash(otp_code, stored_hash, secret_key):
-    """Constant-time verification of an OTP against its stored HMAC-SHA256 hash."""
-    if not otp_code or not stored_hash:
-        return False
-    expected = hash_otp(otp_code.strip(), secret_key)
-    return hmac.compare_digest(expected, stored_hash)
 
 
 def is_owner_or_admin(owner_id):
