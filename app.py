@@ -650,7 +650,9 @@ def _issue_otp(user_id, email, purpose):
            VALUES (?, ?, ?, datetime('now', '+10 minutes'))""",
         user_id, purpose, otp_digest
     )
-    send_otp_email(email, otp_code, purpose=purpose)
+    sent = send_otp_email(email, otp_code, purpose=purpose)
+    if not sent:
+        return False, "We could not deliver the verification email right now. Please try again in a moment."
     return True, None
 
 
@@ -757,9 +759,12 @@ def register():
             username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
         )
 
-        _issue_otp(user_id, email, "verify_email")
+        ok, err = _issue_otp(user_id, email, "verify_email")
         session["pending_verify_email"] = email
-        flash("Account created! Please enter the 6-digit verification code sent to your email.", "info")
+        if ok:
+            flash("Account created! Please enter the 6-digit verification code sent to your email.", "info")
+        else:
+            flash(f"Account created, but {err}", "warning")
         return redirect("/verify-email")
 
     return render_template("register.html")

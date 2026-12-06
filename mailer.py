@@ -10,6 +10,7 @@ Never logs OTPs when an email provider is configured.
 import json
 import os
 import smtplib
+import urllib.error
 import urllib.request
 from email.message import EmailMessage
 
@@ -63,7 +64,15 @@ def send_otp_email(to_email, otp_code, purpose="verify_email"):
         )
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
-                return 200 <= resp.status < 300
+                resp_body = resp.read().decode("utf-8", errors="ignore")
+                if 200 <= resp.status < 300:
+                    return True
+                print(f"[MAILER ERROR] Resend API HTTP {resp.status} for {purpose} to {to_email}: {resp_body}")
+                return False
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            print(f"[MAILER ERROR] Resend API HTTP {exc.code} for {purpose} to {to_email}: {err_body}")
+            return False
         except Exception as exc:
             print(f"[MAILER ERROR] Resend API failed for {purpose} to {to_email}: {exc}")
             return False
