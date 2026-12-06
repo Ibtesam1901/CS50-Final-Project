@@ -306,3 +306,31 @@ def test_health_endpoint(client):
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json["status"] == "healthy"
+
+
+def test_map_page_and_post_detail_map_and_chat_ui(client):
+    # Dedicated /map page works even with 0 or more posts
+    res_map = client.get("/map")
+    assert res_map.status_code == 200
+    assert b"fullMohallaMap" in res_map.data
+
+    # Post detail has Leaflet map, Private badge (not Encrypted), and UTC Z timestamps
+    u1 = _create_user("chat1")
+    u2 = _create_user("chat2")
+    pid = _create_post(u1["id"], status="in_progress")
+    db.execute("INSERT INTO matches (post_id, responder_id, message, status) VALUES (?, ?, 'Helping', 'accepted')", pid, u2["id"])
+    db.execute("INSERT INTO messages (post_id, sender_id, receiver_id, content) VALUES (?, ?, ?, 'Hello neighbor')", pid, u1["id"], u2["id"])
+
+    with client.session_transaction() as sess:
+        sess["user_id"] = u2["id"]
+        sess["username"] = u2["username"]
+        sess["is_admin"] = 0
+        sess["csrf_token"] = "tok"
+
+    res_post = client.get(f"/post/{pid}")
+    assert res_post.status_code == 200
+    assert b"postMap" in res_post.data
+    assert b"Private &middot; Only visible to you two" in res_post.data
+    assert b"Encrypted" not in res_post.data
+    assert b'class="local-time"' in res_post.data
+    assert b'Z" title="' in res_post.data

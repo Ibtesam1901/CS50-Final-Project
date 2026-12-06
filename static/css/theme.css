@@ -437,15 +437,19 @@ p, .post-content, .form-text {
 .chat-bubble-sent {
     background-color: var(--indigo);
     color: #fff;
-    border-radius: 4px;
-    max-width: 80%;
+    border-radius: 12px 12px 2px 12px;
+    max-width: 75%;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 .chat-bubble-received {
     background-color: #fff;
     color: var(--ink);
-    border: 1.5px dashed var(--line);
-    border-radius: 4px;
-    max-width: 80%;
+    border: 1.5px solid var(--line);
+    border-radius: 12px 12px 12px 2px;
+    max-width: 75%;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 /* OTP 6-box input */

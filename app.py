@@ -249,6 +249,20 @@ def index():
     )
 
 
+@app.route("/map")
+def map_view():
+    """Dedicated full-height interactive Leaflet map page for Davangere."""
+    categories = db.execute("SELECT id, name, icon FROM categories ORDER BY name ASC")
+    user_lat = session.get("user_lat")
+    user_lng = session.get("user_lng")
+    return render_template(
+        "map.html",
+        categories=categories,
+        user_lat=user_lat,
+        user_lng=user_lng,
+    )
+
+
 @app.route("/api/user/location", methods=["POST"])
 def update_user_location():
     """Production endpoint: Update user's live detected latitude, longitude, and reverse-geocoded locality"""

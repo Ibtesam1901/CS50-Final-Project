@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateAllRelativeTimes() {
-        document.querySelectorAll('.timeago, time[datetime]').forEach(el => {
+        document.querySelectorAll('.timeago, time[datetime].timeago').forEach(el => {
             const dt = el.getAttribute('datetime') || el.getAttribute('title');
             if (dt) {
                 el.textContent = timeAgo(dt);
@@ -45,7 +45,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function formatLocalTime(dateString) {
+        if (!dateString) return '';
+        let normalized = dateString.replace(' ', 'T');
+        if (!normalized.endsWith('Z') && !normalized.includes('+')) {
+            normalized += 'Z';
+        }
+        const date = new Date(normalized);
+        if (isNaN(date.getTime())) return dateString;
+        return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+    function updateAllLocalTimes() {
+        document.querySelectorAll('.local-time').forEach(el => {
+            const dt = el.getAttribute('datetime');
+            if (dt) {
+                el.textContent = formatLocalTime(dt);
+            }
+        });
+    }
+    window.formatLocalTime = formatLocalTime;
+    window.updateAllLocalTimes = updateAllLocalTimes;
+
     updateAllRelativeTimes();
+    updateAllLocalTimes();
     // Update relative timestamps live on the page every 60 seconds without refetching
     setInterval(updateAllRelativeTimes, 60000);
 
