@@ -716,8 +716,8 @@
         // Add approximate area circle (150m radius) to visually reinforce privacy
         const css = getComputedStyle(document.documentElement);
         L.circle([pLat, pLng], {
-            color: css.getPropertyValue('--color-moss-green').trim(),
-            fillColor: css.getPropertyValue('--color-rosy-brown').trim(),
+            color: css.getPropertyValue('--redwood-700').trim() || '#7A3F30',
+            fillColor: css.getPropertyValue('--fawn').trim() || '#DFA477',
             fillOpacity: 0.25,
             radius: 150
         }).addTo(pMap);

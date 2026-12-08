@@ -1,0 +1,208 @@
+{% extends "layout.html" %}
+
+{% block title %}Davangere Mutual Aid{% endblock %}
+{% block main_class %}flex-grow-1{% endblock %}
+
+{% block main %}
+<!-- 2. Hero Section -->
+<section class="section-band">
+    <div class="container">
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-7">
+                <span class="badge bg-secondary mb-3 px-3 py-2">
+                    <i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i> Davangere, Karnataka
+                </span>
+                <h1 class="mb-3">Your neighbours are your best infrastructure</h1>
+                <p class="lead text-muted mb-4">
+                    Borrow tools, share skills, lend a hand, and volunteer across Davangere without money, ads, or middlemen.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="/register" class="btn btn-primary">Get started</a>
+                    <a href="{{ url_for('feed_view') }}" class="btn btn-outline-primary">Browse the feed</a>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="hero-card-preview">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <span class="badge badge-request">Request</span>
+                        <span class="small text-muted"><i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i> Vidyanagar</span>
+                    </div>
+                    <h3 class="h5 mb-2">Need a 6-step ladder for ceiling fan cleaning</h3>
+                    <p class="small text-muted mb-3">Borrowing for 2 hours this Sunday afternoon near Bapuji College Gate.</p>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+                        <span class="fw-semibold"><i class="fa-solid fa-user me-1" aria-hidden="true"></i> aarav_p</span>
+                        <span class="badge badge-offer"><i class="fa-solid fa-check me-1" aria-hidden="true"></i> Matched</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Trust Strip (Real DB Stats Only) -->
+{% if user_count > 0 or impact_count > 0 %}
+<section class="section-cambridge py-4">
+    <div class="container">
+        <div class="row text-center gy-3">
+            <div class="col-4">
+                <div class="h2 mb-0">{{ user_count }}</div>
+                <div class="small text-muted">Neighbours</div>
+            </div>
+            <div class="col-4">
+                <div class="h2 mb-0">{{ impact_count }}</div>
+                <div class="small text-muted">Requests fulfilled</div>
+            </div>
+            <div class="col-4">
+                <div class="h2 mb-0">{{ locality_count }}</div>
+                <div class="small text-muted">Active localities</div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- 4. How It Works -->
+<section class="section-band" id="how-it-works">
+    <div class="container">
+        <h2 class="text-center mb-4">How it works</h2>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card p-4 h-100">
+                    <div class="h3 mb-2"><i class="fa-solid fa-pen-to-square me-2" aria-hidden="true"></i> 1. Post a need or offer</div>
+                    <p class="small text-muted mb-0">Share what you need or can lend in your Davangere locality. Non-commercial items and favours only.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-4 h-100">
+                    <div class="h3 mb-2"><i class="fa-solid fa-comments me-2" aria-hidden="true"></i> 2. Connect with a neighbour</div>
+                    <p class="small text-muted mb-0">Accept an offer to unlock private in-app chat. Your email and phone number stay hidden.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-4 h-100">
+                    <div class="h3 mb-2"><i class="fa-solid fa-star me-2" aria-hidden="true"></i> 3. Mark it complete and rate</div>
+                    <p class="small text-muted mb-0">Meet at a public landmark, complete the help, and leave a thank-you rating to build local trust.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 5. Features Grid -->
+<section class="section-band section-khaki" id="features">
+    <div class="container">
+        <h2 class="text-center mb-4">Built for real neighbourhood solidarity</h2>
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-graduation-cap me-2" aria-hidden="true"></i> Skill exchange</h3>
+                    <p class="small text-muted mb-0">Share coding, maths, music, yoga, or exam prep help with neighbours nearby.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-wrench me-2" aria-hidden="true"></i> Tool lending</h3>
+                    <p class="small text-muted mb-0">Borrow drills, ladders, bicycle pumps, and household gear instead of buying new.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-heartbeat me-2" aria-hidden="true"></i> Emergency help requests</h3>
+                    <p class="small text-muted mb-0">Flag urgent blood donor or time-sensitive neighbourhood needs with clear priority.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-hands-helping me-2" aria-hidden="true"></i> Volunteering</h3>
+                    <p class="small text-muted mb-0">Help seniors with errands, pet feeding, or moving furniture up the stairs.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-map-location-dot me-2" aria-hidden="true"></i> Neighbourhood map</h3>
+                    <p class="small text-muted mb-0">Interactive Davangere map with ~100m coordinate jittering to protect home privacy.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-4 h-100">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-shield-halved me-2" aria-hidden="true"></i> Messaging &amp; ratings</h3>
+                    <p class="small text-muted mb-0">Private 1-on-1 coordination chat and community reviews after every completed act.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 6. Live Feed Preview -->
+<section class="section-band">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <h2 class="mb-0">Latest in Davangere</h2>
+            <a href="{{ url_for('feed_view') }}" class="btn btn-outline-primary btn-sm">View all posts</a>
+        </div>
+        {% if latest_posts %}
+        <div class="feed-grid">
+            {% for post in latest_posts %}
+            <article class="stitch-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <span class="{{ 'stitch-tab-request' if post.post_type == 'request' else 'stitch-tab-offer' }}">
+                        {{ 'Request' if post.post_type == 'request' else 'Offer' }}
+                    </span>
+                    <span class="badge bg-secondary small m-2">{{ post.category }}</span>
+                </div>
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                    <h3 class="h5 mb-2">
+                        <a href="/post/{{ post.id }}" class="text-decoration-none stretched-link">{{ post.title }}</a>
+                    </h3>
+                    <p class="small text-muted flex-grow-1 mb-3">{{ post.description[:120] }}{{ '...' if post.description|length > 120 else '' }}</p>
+                    <div class="border-top pt-2 mt-auto d-flex justify-content-between small text-muted">
+                        <span><i class="fa-solid fa-user me-1" aria-hidden="true"></i> {{ post.username }}</span>
+                        <span><i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i> {{ post.neighborhood }}</span>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card p-4 text-center">
+            <p class="text-muted mb-3">No open requests or offers yet in Davangere. Be the first neighbour to post!</p>
+            <div><a href="/register" class="btn btn-primary">Post the first request or offer</a></div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- 7. Safety & Trust -->
+<section class="section-band section-cambridge">
+    <div class="container">
+        <div class="row gy-4 align-items-center">
+            <div class="col-lg-7">
+                <h2 class="mb-3">Safety and privacy by design</h2>
+                <p class="mb-2"><strong>Usernames only:</strong> Other neighbours only ever see your username. Your email and phone number are never exposed publicly.</p>
+                <p class="mb-3"><strong>Non-commercial:</strong> Buying, selling, and cash requests are automatically blocked so the feed stays purely mutual aid.</p>
+                <a href="/guidelines" class="btn btn-outline-primary btn-sm">Read community guidelines</a>
+            </div>
+            <div class="col-lg-5">
+                <div class="alert alert-danger p-4 mb-0">
+                    <h3 class="h5 mb-2"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i> Emergency Services Notice</h3>
+                    <p class="small mb-0">
+                        NeighborGrid is <strong>NOT</strong> an emergency response service. For medical crises, police intervention, or fire, dial <strong>112</strong>, <strong>100</strong>, or <strong>108</strong> immediately.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 8. Final Call-to-Action Band -->
+<section class="section-band section-cta text-center">
+    <div class="container">
+        <h2 class="mb-3">Ready to connect with your Davangere neighbourhood?</h2>
+        <p class="mb-4 mx-auto">Join in under 30 seconds with just a username and locality.</p>
+        <div class="d-flex justify-content-center flex-wrap gap-3">
+            <a href="/register" class="btn btn-secondary">Join your locality</a>
+            <a href="{{ url_for('feed_view') }}" class="btn btn-primary">Browse the feed</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

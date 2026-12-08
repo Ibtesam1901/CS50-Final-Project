@@ -3,24 +3,24 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0A3323">
+    <meta name="theme-color" content="#3A1F17">
     <title>{% block title %}Home{% endblock %} &middot; NeighborGrid</title>
     
-    <!-- Meta tags for SEO & WhatsApp / Social previews (Part B7) -->
-    <meta name="description" content="{% block meta_description %}Hyperlocal, non-monetary mutual-aid web app for Indian neighborhoods. Borrow tools, share metro rides, offer tutoring, or help neighbors.{% endblock %}">
-    <meta property="og:title" content="{% block og_title %}NeighborGrid · Mohalla Feed{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}Hyperlocal non-commercial community aid. Borrow tools, lend ghar ka samaan, carpool, and help neighbors.{% endblock %}">
+    <!-- Meta tags for SEO & Social previews -->
+    <meta name="description" content="{% block meta_description %}Hyperlocal, non-monetary mutual-aid platform for Davangere neighborhoods. Borrow tools, share rides, offer skills, and help neighbours.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}NeighborGrid &middot; Davangere Mutual Aid{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Your neighbours are your best infrastructure. Borrow, help, and volunteer without money in Davangere.{% endblock %}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="NeighborGrid">
     <meta property="og:url" content="{% block og_url %}{{ request.base_url }}{% endblock %}">
     <meta property="og:image" content="{{ request.url_root.rstrip('/') }}/static/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{% block twitter_title %}NeighborGrid · Mohalla Feed{% endblock %}">
-    <meta name="twitter:description" content="{% block twitter_description %}Hyperlocal non-commercial community mutual aid for Indian neighborhoods.{% endblock %}">
+    <meta name="twitter:title" content="{% block twitter_title %}NeighborGrid &middot; Davangere Mutual Aid{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_description %}Your neighbours are your best infrastructure. Non-commercial community aid in Davangere.{% endblock %}">
     <meta name="twitter:image" content="{{ request.url_root.rstrip('/') }}/static/og-image.png">
 
-    <!-- Favicon (Kolam SVG in 5-color palette) -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22><rect width=%2248%22 height=%2248%22 rx=%2210%22 fill=%22%230A3323%22/><path d=%22M24 6 C31 6 42 17 42 24 C42 31 31 42 24 42 C17 42 6 31 6 24 C6 17 17 6 24 6 Z%22 fill=%22none%22 stroke=%22%23F7F4D5%22 stroke-width=%223%22/><circle cx=%2224%22 cy=%2224%22 r=%224%22 fill=%22%23D3968C%22/></svg>">
+    <!-- Favicon (5-color palette SVG) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 44 44%22><rect width=%2244%22 height=%2244%22 rx=%2210%22 fill=%22%237A3F30%22/><path d=%22M22 8 L35 22 L22 36 L9 22 Z%22 fill=%22none%22 stroke=%22%23F5DFC5%22 stroke-width=%223%22/><circle cx=%2222%22 cy=%2222%22 r=%224%22 fill=%22%23DFA477%22/></svg>">
 
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -28,102 +28,66 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
-    <!-- Google Fonts: Inter -->
+    <!-- Google Fonts: Fraunces (Display) + DM Sans (Body/UI) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Kolam Grid Theme CSS (overrides Bootstrap) -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+    <!-- Global Design Tokens & Theme CSS -->
     <link href="{{ url_for('static', filename='css/theme.css') }}?v={{ ASSET_VERSION }}" rel="stylesheet">
 </head>
 <body>
     <a href="#mainContent" class="skip-to-content">Skip to content</a>
-    <!-- Fixed Desktop Left Rail -->
-    <aside class="kolam-rail" aria-label="Primary Navigation">
-        <div>
-            {% include "partials/logo.html" %}
-            <ul class="kolam-nav-list">
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint in ['index', 'post_detail'] else '' }}" href="{{ url_for('index') }}" aria-label="Feed">
-                        <i class="fa-solid fa-grip" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">Feed</span>
-                    </a>
-                </li>
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'map_view' else '' }}" href="{{ url_for('map_view') }}" aria-label="Map">
-                        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">Map</span>
-                    </a>
-                </li>
-                {% if session.get("user_id") %}
-                <li>
-                    <a class="kolam-nav-link" href="/post/new" aria-label="New post">
-                        <i class="fa-solid fa-circle-plus text-warning" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">New post</span>
-                    </a>
-                </li>
-                <li>
-                    <a class="kolam-nav-link" href="/dashboard" aria-label="Dashboard and notifications">
-                        <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">Dashboard</span>
-                        <span class="kolam-badge {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}" id="navbarNotifBadge">{{ unread_notifications_count or 0 }}</span>
-                    </a>
-                </li>
-                {% if session.get("is_admin") %}
-                <li>
-                    <a class="kolam-nav-link" href="/admin/reports" aria-label="Moderation">
-                        <i class="fa-solid fa-shield-halved text-warning" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">Moderation</span>
-                    </a>
-                </li>
-                {% endif %}
-                {% endif %}
-                <li>
-                    <a class="kolam-nav-link" href="/guidelines" aria-label="Guidelines">
-                        <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-                        <span class="kolam-nav-label">Guidelines</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
-        <div>
-            {% if session.get("user_id") %}
-            <a class="kolam-nav-link" href="/profile/{{ session.get('username') }}" aria-label="My profile">
-                <i class="fa-solid fa-user" aria-hidden="true"></i>
-                <span class="kolam-nav-label">{{ session.get('username') }}</span>
-            </a>
-            <a class="kolam-nav-link kolam-nav-link-logout mt-2" href="/logout" aria-label="Log out">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-                <span class="kolam-nav-label">Log out</span>
-            </a>
-            {% else %}
-            <a class="kolam-nav-link" href="/login" aria-label="Log in">
-                <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>
-                <span class="kolam-nav-label">Log in</span>
-            </a>
-            <a class="kolam-nav-link" href="/register" aria-label="Register">
-                <i class="fa-solid fa-user-plus text-warning" aria-hidden="true"></i>
-                <span class="kolam-nav-label">Join</span>
-            </a>
-            {% endif %}
-        </div>
-    </aside>
 
-    <!-- Fixed Mobile Top Bar (< 768px) -->
-    <header class="mobile-topbar">
-        {% include "partials/logo.html" %}
-        <div class="d-flex align-items-center gap-2">
-            {% if not session.get("user_id") %}
-            <a href="/login" class="btn btn-sm btn-primary">Log in</a>
-            {% endif %}
+    <!-- Sticky Top Navigation -->
+    <header class="ng-navbar">
+        <div class="container ng-nav-inner">
+            {% include "partials/logo.html" %}
+
+            <nav class="ng-nav-links" aria-label="Primary Navigation">
+                {% if session.get("user_id") %}
+                    <a class="ng-nav-link {{ 'active' if request.endpoint in ['index', 'feed_view', 'post_detail'] else '' }}" href="{{ url_for('index') }}">
+                        <i class="fa-solid fa-grip" aria-hidden="true"></i> Feed
+                    </a>
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'map_view' else '' }}" href="{{ url_for('map_view') }}">
+                        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Map
+                    </a>
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'new_post' else '' }}" href="/post/new">
+                        <i class="fa-solid fa-circle-plus" aria-hidden="true"></i> New post
+                    </a>
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}" href="/dashboard">
+                        <i class="fa-solid fa-bell" aria-hidden="true"></i> Dashboard
+                        <span class="ng-badge {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}" id="navbarNotifBadge">{{ unread_notifications_count or 0 }}</span>
+                    </a>
+                    {% if session.get("is_admin") %}
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'admin_reports' else '' }}" href="/admin/reports">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Moderation
+                    </a>
+                    {% endif %}
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'profile' else '' }}" href="/profile/{{ session.get('username') }}">
+                        <i class="fa-solid fa-user" aria-hidden="true"></i> {{ session.get('username') }}
+                    </a>
+                    <a class="ng-logout-btn ms-1" href="/logout" aria-label="Log out">
+                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
+                    </a>
+                {% else %}
+                    <a class="ng-nav-link" href="/#how-it-works">How it works</a>
+                    <a class="ng-nav-link" href="/#features">Features</a>
+                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'guidelines' else '' }}" href="/guidelines">Safety</a>
+                    <a class="ng-nav-link {{ 'active' if request.endpoint in ['feed_view', 'map_view'] else '' }}" href="{{ url_for('feed_view') }}">Community</a>
+                    <a class="btn btn-secondary btn-sm ms-2" href="/login">Log in</a>
+                    <a class="btn btn-primary btn-sm" href="/register">Join your locality</a>
+                {% endif %}
+            </nav>
+
             <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileDrawer">
                 <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
         </div>
     </header>
 
-    <!-- Mobile Slide-in Drawer (< 768px) with ALL navigation links + Logout -->
+    <!-- Mobile & Tablet Slide-in Drawer (All Links + Logout) -->
     <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop" aria-hidden="true"></div>
-    <nav class="mobile-drawer" id="mobileDrawer" aria-label="Mobile Drawer Navigation">
+    <nav class="mobile-drawer" id="mobileDrawer" aria-label="Mobile Navigation">
         <div>
             <div class="d-flex justify-content-between align-items-center pb-3 mb-2 border-bottom">
                 <span class="fw-bold">Menu</span>
@@ -131,110 +95,51 @@
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
-            <ul class="kolam-nav-list mt-2">
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint in ['index', 'post_detail'] else '' }}" href="{{ url_for('index') }}">
-                        <i class="fa-solid fa-grip" aria-hidden="true"></i>
-                        <span>Feed</span>
-                    </a>
-                </li>
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'map_view' else '' }}" href="{{ url_for('map_view') }}">
-                        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
-                        <span>Map</span>
-                    </a>
-                </li>
+            <ul class="mobile-drawer-list">
                 {% if session.get("user_id") %}
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'new_post' else '' }}" href="/post/new">
-                        <i class="fa-solid fa-circle-plus" aria-hidden="true"></i>
-                        <span>New post</span>
-                    </a>
-                </li>
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}" href="/dashboard">
-                        <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                        <span>Dashboard</span>
-                        <span class="kolam-badge ms-auto {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}">{{ unread_notifications_count or 0 }}</span>
-                    </a>
-                </li>
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'profile' else '' }}" href="/profile/{{ session.get('username') }}">
-                        <i class="fa-solid fa-user" aria-hidden="true"></i>
-                        <span>{{ session.get('username') }}</span>
-                    </a>
-                </li>
-                {% if session.get("is_admin") %}
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'admin_reports' else '' }}" href="/admin/reports">
-                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-                        <span>Moderation</span>
-                    </a>
-                </li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint in ['index', 'feed_view', 'post_detail'] else '' }}" href="{{ url_for('index') }}"><i class="fa-solid fa-grip" aria-hidden="true"></i> Feed</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'map_view' else '' }}" href="{{ url_for('map_view') }}"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Map</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'new_post' else '' }}" href="/post/new"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> New post</a></li>
+                    <li>
+                        <a class="ng-nav-link {{ 'active' if request.endpoint == 'dashboard' else '' }}" href="/dashboard">
+                            <i class="fa-solid fa-bell" aria-hidden="true"></i> Dashboard
+                            <span class="ng-badge ms-auto {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}">{{ unread_notifications_count or 0 }}</span>
+                        </a>
+                    </li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'profile' else '' }}" href="/profile/{{ session.get('username') }}"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ session.get('username') }}</a></li>
+                    {% if session.get("is_admin") %}
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'admin_reports' else '' }}" href="/admin/reports"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Moderation</a></li>
+                    {% endif %}
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'guidelines' else '' }}" href="/guidelines"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Safety &amp; Guidelines</a></li>
+                {% else %}
+                    <li><a class="ng-nav-link" href="/#how-it-works">How it works</a></li>
+                    <li><a class="ng-nav-link" href="/#features">Features</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'guidelines' else '' }}" href="/guidelines">Safety</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'feed_view' else '' }}" href="{{ url_for('feed_view') }}">Community feed</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'map_view' else '' }}" href="{{ url_for('map_view') }}">Davangere map</a></li>
                 {% endif %}
-                {% endif %}
-                <li>
-                    <a class="kolam-nav-link {{ 'active' if request.endpoint == 'guidelines' else '' }}" href="/guidelines">
-                        <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-                        <span>Guidelines</span>
-                    </a>
-                </li>
             </ul>
         </div>
         <div>
             {% if session.get("user_id") %}
-            <a class="kolam-nav-link kolam-nav-link-logout" href="/logout" id="mobileLogoutLink" aria-label="Log out">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-                <span>Log out</span>
+            <a class="ng-logout-btn w-100 justify-content-center" href="/logout" id="mobileLogoutLink" aria-label="Log out">
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
             </a>
             {% else %}
             <div class="d-grid gap-2">
-                <a class="btn btn-primary" href="/login">Log in</a>
-                <a class="btn btn-outline-primary" href="/register">Join</a>
+                <a class="btn btn-secondary" href="/login">Log in</a>
+                <a class="btn btn-primary" href="/register">Join your locality</a>
             </div>
             {% endif %}
         </div>
     </nav>
 
-    <!-- Fixed Mobile Bottom Nav (< 768px) -->
-    <nav class="mobile-bottomnav" aria-label="Mobile Bottom Navigation">
-        <a href="{{ url_for('index') }}" class="mobile-bottom-link {{ 'active' if request.endpoint in ['index', 'post_detail'] else '' }}" aria-label="Feed">
-            <i class="fa-solid fa-grip" aria-hidden="true"></i>
-            <span>Feed</span>
-        </a>
-        <a href="{{ url_for('map_view') }}" class="mobile-bottom-link {{ 'active' if request.endpoint == 'map_view' else '' }}" aria-label="Map">
-            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
-            <span>Map</span>
-        </a>
-        {% if session.get("user_id") %}
-        <a href="/post/new" class="mobile-bottom-link {{ 'active' if request.endpoint == 'new_post' else '' }}" aria-label="New post">
-            <i class="fa-solid fa-circle-plus" aria-hidden="true"></i>
-            <span>New</span>
-        </a>
-        <a href="/dashboard" class="mobile-bottom-link {{ 'active' if request.endpoint == 'dashboard' else '' }}" aria-label="Dashboard">
-            <i class="fa-solid fa-bell" aria-hidden="true"></i>
-            <span>Dashboard</span>
-        </a>
-        <a href="/logout" class="mobile-bottom-link" aria-label="Log out">
-            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-            <span>Log out</span>
-        </a>
-        {% else %}
-        <a href="/register" class="mobile-bottom-link {{ 'active' if request.endpoint == 'register' else '' }}" aria-label="Register">
-            <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
-            <span>Join</span>
-        </a>
-        {% endif %}
-    </nav>
-
-    <div class="app-shell">
-
-    <!-- Flash Messages Container -->
+    <!-- Flash Messages -->
     <div class="container mt-3">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-sm" role="alert">
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
                         <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' }} me-2" aria-hidden="true"></i>
                         {{ message }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -245,53 +150,45 @@
     </div>
 
     <!-- Main Content -->
-    <main class="container my-4 flex-grow-1" id="mainContent">
+    <main class="{% block main_class %}container my-4 flex-grow-1{% endblock %}" id="mainContent">
         {% block main %}{% endblock %}
     </main>
 
-    <!-- Location Permission Modal with Graceful Timeout & Bengaluru Locality Fallback -->
+    <!-- Location Permission Modal -->
     {% if session.get("user_id") and not session.get("has_location") %}
     <div class="modal fade" id="locationPromptModal" tabindex="-1" aria-labelledby="locationPromptLabel" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content location-prompt-card border-0">
+            <div class="modal-content">
                 <div class="modal-body p-4 text-center">
-                    <div class="display-5 text-warning mb-3">
-                        <i class="fa-solid fa-location-crosshairs fa-bounce" aria-hidden="true"></i>
+                    <div class="display-5 mb-3">
+                        <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
                     </div>
-                    <h4 class="fw-bold mb-2" id="locationPromptLabel">Enable Real-Time Mohalla Map</h4>
-                    <p class="text-secondary small mb-3">
-                        NeighborGrid displays requests and offers within walking distance. Allow location access to automatically center your interactive map on your surroundings.
+                    <h4 class="fw-bold mb-2" id="locationPromptLabel">Enable Davangere Locality Map</h4>
+                    <p class="text-muted small mb-3">
+                        NeighborGrid displays requests and offers within walking distance. Allow location access to center your map.
                     </p>
-                    <div class="alert alert-light border small text-start py-2 px-3 mb-3">
-                        <i class="fa-solid fa-user-shield text-success me-1"></i>
-                        <strong>Privacy First:</strong> Display pins are slightly jittered; your exact apartment or door number is never publicly revealed.
+                    <div class="alert small text-start py-2 px-3 mb-3">
+                        <i class="fa-solid fa-user-shield me-1"></i>
+                        <strong>Privacy First:</strong> Display pins are jittered (~100m); your exact home address is never revealed.
                     </div>
-
-                    <!-- Live Detection Button -->
                     <div class="d-grid gap-2 mb-3">
-                        <button type="button" class="btn btn-success py-2 fw-bold" id="grantLocationBtn">
+                        <button type="button" class="btn btn-primary py-2" id="grantLocationBtn">
                             <i class="fa-solid fa-location-arrow me-1"></i> Detect My Live GPS Location
                         </button>
                     </div>
-
-                    <!-- Manual Davangere Locality Fallback (Always accessible or shows on timeout/denial) -->
                     <div class="border-top pt-3 text-start">
                         <label for="manualLocalitySelect" class="form-label small fw-semibold text-muted">Or pick your Davangere locality manually:</label>
                         <div class="input-group mb-2">
-                            <select class="form-select form-select-sm" id="manualLocalitySelect">
+                            <select class="form-select" id="manualLocalitySelect">
                                 <option value="" disabled selected>Select Davangere Area...</option>
                                 {% for loc in DAVANGERE_LOCALITIES %}
                                 <option value="{{ loc.lat }},{{ loc.lng }},{{ loc.name }}">{{ loc.name }}</option>
                                 {% endfor %}
                             </select>
-                            <button class="btn btn-outline-success btn-sm" type="button" id="applyManualLocBtn">
-                                Set Area
-                            </button>
+                            <button class="btn btn-secondary" type="button" id="applyManualLocBtn">Set Area</button>
                         </div>
                         <div class="text-end">
-                            <button type="button" class="btn btn-link text-muted btn-sm p-0 text-decoration-none" data-bs-dismiss="modal">
-                                Skip for now
-                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-dismiss="modal">Skip for now</button>
                         </div>
                     </div>
                 </div>
@@ -300,34 +197,25 @@
     </div>
     {% endif %}
 
-    <!-- Footer with Emergency Notice (Indian Emergency 112 / 100 / 108) -->
-    <footer class="bg-dark text-light py-4 mt-auto border-top border-secondary" role="contentinfo">
+    <!-- Full Footer -->
+    <footer class="ng-footer py-4 mt-auto" role="contentinfo">
         <div class="container">
             <div class="row align-items-center gy-3">
-                <div class="col-md-6 text-center text-md-start">
-                    <p class="mb-1 fw-semibold">
-                        <i class="fa-solid fa-people-roof text-warning me-1" aria-hidden="true"></i> NeighborGrid &copy; 2026 CS50x Final Project &middot; Mohalla Edition
-                    </p>
-                    <p class="small text-white-50 mb-0">
-                        Hyperlocal community mutual-aid connecting neighbors across Indian mohallas, housing societies, and colonies.
-                    </p>
+                <div class="col-md-7 text-center text-md-start">
+                    <p class="mb-1 fw-bold">NeighborGrid &copy; 2026 &middot; Davangere Mutual Aid</p>
+                    <p class="small mb-0">Hyperlocal, non-commercial community sharing for neighbourhoods across Davangere, Karnataka.</p>
                 </div>
-                <div class="col-md-6 text-center text-md-end">
-                    <a href="/guidelines" class="text-white-50 text-decoration-none me-3 hover-white">
-                        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i> Safety &amp; Guidelines
-                    </a>
-                    <a href="/health" class="text-white-50 text-decoration-none hover-white" target="_blank" rel="noopener">
-                        <i class="fa-solid fa-heart-pulse me-1 text-success" aria-hidden="true"></i> Status
-                    </a>
+                <div class="col-md-5 text-center text-md-end d-flex flex-wrap justify-content-center justify-content-md-end gap-3">
+                    <a href="{{ url_for('feed_view') }}" class="text-decoration-none">Community Feed</a>
+                    <a href="{{ url_for('map_view') }}" class="text-decoration-none">Map</a>
+                    <a href="/guidelines" class="text-decoration-none">Safety &amp; Guidelines</a>
+                    <a href="/healthz" class="text-decoration-none" target="_blank" rel="noopener">Status</a>
                 </div>
             </div>
-            <hr class="border-secondary my-3">
-            <div class="text-center">
-                <p class="small text-white-50 mb-0">
-                    <strong class="text-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i> Emergency Services Notice:</strong>
-                    NeighborGrid is a grassroots mutual-aid platform and is <strong>NOT</strong> an emergency response service. For medical crises, police intervention, fire, or immediate life safety, dial <strong>112 (National Emergency Number)</strong> or <strong>100 / 108</strong> immediately.
-                </p>
-            </div>
+            <hr class="my-3" style="border-color: var(--khaki); opacity: 0.35;">
+            <p class="small mb-0 text-center">
+                <strong>Emergency Services Notice:</strong> NeighborGrid is a grassroots mutual-aid platform and is <strong>NOT</strong> an emergency response service. For medical crises, police intervention, fire, or immediate life safety, dial <strong>112 (National Emergency)</strong> or <strong>100 / 108</strong> immediately.
+            </p>
         </div>
     </footer>
 
@@ -338,7 +226,6 @@
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}?v={{ ASSET_VERSION }}"></script>
     <script>
-        // Mobile slide-in drawer toggle, outside tap, and Escape key handling
         (function() {
             const btn = document.getElementById('mobileMenuBtn');
             const closeBtn = document.getElementById('mobileDrawerCloseBtn');
@@ -365,25 +252,8 @@
                 if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
             });
         })();
-
-        // Scroll-driven Kolam loop drawing
-        (function() {
-            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const paths = document.querySelectorAll('.kolam-loop-path');
-            if (!paths.length || prefersReduced) return;
-            function updateKolam() {
-                const doc = document.documentElement;
-                const maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 1);
-                const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
-                const offset = (100 - progress * 100).toFixed(2);
-                paths.forEach(p => { p.style.strokeDashoffset = offset; });
-            }
-            window.addEventListener('scroll', updateKolam, { passive: true });
-            updateKolam();
-        })();
     </script>
 
-    <!-- Location Permission & Fallback Script with 8s Timeout -->
     {% if session.get("user_id") and not session.get("has_location") %}
     <script>
         document.addEventListener('DOMContentLoaded', () => {
@@ -396,52 +266,36 @@
                 const manualSelect = document.getElementById('manualLocalitySelect');
                 const applyManualBtn = document.getElementById('applyManualLocBtn');
 
-                // Manual locality selection
                 if (applyManualBtn && manualSelect) {
                     applyManualBtn.addEventListener('click', async () => {
                         const val = manualSelect.value;
-                        if (!val) {
-                            alert("Please select a locality from the list.");
-                            return;
-                        }
-                        const [latStr, lngStr, name] = val.split(',');
+                        if (!val) { alert("Please select a locality from the list."); return; }
+                        const [latStr, lngStr, ...nameParts] = val.split(',');
+                        const name = nameParts.join(',');
                         localStorage.setItem('neighborgrid_locality', name);
                         localStorage.setItem('neighborgrid_coords', JSON.stringify({ lat: parseFloat(latStr), lng: parseFloat(lngStr) }));
-
-                        await fetch('/api/user/location', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRFToken': '{{ session.get("csrf_token") }}'
-                            },
-                            body: JSON.stringify({ 
-                                latitude: parseFloat(latStr), 
-                                longitude: parseFloat(lngStr),
-                                locality_name: name
-                            })
-                        });
-                        modal.hide();
-                        window.location.reload();
+                        try {
+                            const resp = await fetch('/api/user/location', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ session.get("csrf_token") }}' },
+                                body: JSON.stringify({ latitude: parseFloat(latStr), longitude: parseFloat(lngStr), locality_name: name })
+                            });
+                            if (resp.ok) window.location.reload();
+                        } catch (err) { console.error(err); }
                     });
                 }
 
                 if (grantBtn) {
                     grantBtn.addEventListener('click', () => {
-                        if (!navigator.geolocation) {
-                            alert("Geolocation is not supported by your browser. Please select your locality manually below.");
-                            return;
-                        }
-
-                        grantBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Pinpointing your coordinates...';
+                        if (!navigator.geolocation) { alert("Geolocation is not supported. Please pick a locality below."); return; }
+                        let locationHandled = false;
+                        grantBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Detecting...';
                         grantBtn.disabled = true;
 
-                        let locationHandled = false;
-
-                        // 8-second timeout guard
                         const timeoutId = setTimeout(() => {
                             if (!locationHandled) {
                                 locationHandled = true;
-                                grantBtn.innerHTML = '<i class="fa-solid fa-clock me-1 text-warning"></i> Location timed out';
+                                grantBtn.innerHTML = 'Location timed out';
                                 grantBtn.disabled = false;
                                 alert("Location detection took too long. Please pick your Davangere locality from the dropdown below!");
                             }
@@ -452,56 +306,27 @@
                                 if (locationHandled) return;
                                 locationHandled = true;
                                 clearTimeout(timeoutId);
-
                                 const lat = pos.coords.latitude;
                                 const lng = pos.coords.longitude;
-
-                                let localityName = "Your Neighborhood";
-                                try {
-                                    const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-                                    if (geoRes.ok) {
-                                        const geoData = await geoRes.json();
-                                        const addr = geoData.address || {};
-                                        localityName = addr.suburb || addr.neighbourhood || addr.residential || addr.city || addr.state_district || "Davangere Area";
-                                        if (addr.city && localityName !== addr.city) {
-                                            localityName += `, ${addr.city}`;
-                                        }
-                                    }
-                                } catch (e) {
-                                    console.warn("Reverse geocode fallback", e);
-                                }
-
-                                localStorage.setItem('neighborgrid_locality', localityName);
-                                localStorage.setItem('neighborgrid_coords', JSON.stringify({ lat, lng }));
-
                                 try {
                                     const resp = await fetch('/api/user/location', {
                                         method: 'POST',
-                                        headers: {
-                                            'Content-Type': 'application/json',
-                                            'X-CSRFToken': '{{ session.get("csrf_token") }}'
-                                        },
-                                        body: JSON.stringify({ 
-                                            latitude: lat, 
-                                            longitude: lng,
-                                            locality_name: localityName
-                                        })
+                                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ session.get("csrf_token") }}' },
+                                        body: JSON.stringify({ latitude: lat, longitude: lng, locality_name: "Davangere" })
                                     });
-                                    modal.hide();
-                                    window.location.reload();
-                                } catch (e) {
-                                    modal.hide();
+                                    if (resp.ok) window.location.reload();
+                                    else { grantBtn.disabled = false; grantBtn.textContent = 'Outside Davangere — pick below'; }
+                                } catch (e) { grantBtn.disabled = false; }
+                            },
+                            () => {
+                                if (!locationHandled) {
+                                    locationHandled = true;
+                                    clearTimeout(timeoutId);
+                                    grantBtn.textContent = 'Detect My Live GPS Location';
+                                    grantBtn.disabled = false;
                                 }
                             },
-                            (err) => {
-                                if (locationHandled) return;
-                                locationHandled = true;
-                                clearTimeout(timeoutId);
-                                grantBtn.innerHTML = '<i class="fa-solid fa-location-arrow me-1"></i> Retry GPS';
-                                grantBtn.disabled = false;
-                                alert("Could not access GPS (" + err.message + "). Please select your locality from the dropdown below.");
-                            },
-                            { enableHighAccuracy: true, timeout: 7500 }
+                            { enableHighAccuracy: true, timeout: 7500, maximumAge: 60000 }
                         );
                     });
                 }
@@ -511,6 +336,5 @@
     {% endif %}
 
     {% block scripts %}{% endblock %}
-    </div><!-- /.app-shell -->
 </body>
 </html>

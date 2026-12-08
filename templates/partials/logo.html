@@ -1,19 +1,11 @@
-<a href="/" class="kolam-brand" aria-label="NeighborGrid Home">
-    <svg class="kolam-mark" viewBox="0 0 48 48" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <!-- 4 cardinal pulli (dots) -->
-        <circle cx="24" cy="12" r="2.2" fill="currentColor"/>
-        <circle cx="36" cy="24" r="2.2" fill="currentColor"/>
-        <circle cx="24" cy="36" r="2.2" fill="currentColor"/>
-        <circle cx="12" cy="24" r="2.2" fill="currentColor"/>
-        <!-- Curved diamond kolam loop around the 4 dots -->
-        <path class="kolam-loop-path" pathLength="100"
-              d="M24 5 C31 5, 43 17, 43 24 C43 31, 31 43, 24 43 C17 43, 5 31, 5 24 C5 17, 17 5, 24 5 Z"
-              stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <!-- Centre dot in palette rosy-brown -->
-        <circle cx="24" cy="24" r="3.4" fill="var(--color-rosy-brown)"/>
+<a href="{{ url_for('index') }}" class="ng-brand" aria-label="NeighborGrid Home">
+    <svg viewBox="0 0 44 44" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="44" height="44" rx="10" fill="var(--redwood-700)"/>
+        <path d="M22 8 L35 22 L22 36 L9 22 Z" stroke="var(--almond)" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="22" cy="22" r="4" fill="var(--fawn)"/>
     </svg>
-    <span class="kolam-wordmark">
-        <span class="kolam-title">NeighborGrid</span>
-        <span class="kolam-sub">Davangere</span>
+    <span>
+        <span>NeighborGrid</span>
+        <span class="ng-brand-sub">Davangere</span>
     </span>
 </a>

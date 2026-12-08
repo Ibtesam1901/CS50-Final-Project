@@ -63,10 +63,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let allPosts = [];
 
     const css = getComputedStyle(document.documentElement);
-    const C_DARK = css.getPropertyValue('--color-dark-green').trim() || '#0A3323';
-    const C_MOSS = css.getPropertyValue('--color-moss-green').trim() || '#839958';
-    const C_BEIGE = css.getPropertyValue('--color-beige').trim() || '#F7F4D5';
-    const C_ROSY = css.getPropertyValue('--color-rosy-brown').trim() || '#D3968C';
+    const C_DARK = css.getPropertyValue('--redwood-900').trim() || '#3A1F17';
+    const C_MOSS = css.getPropertyValue('--cambridge-blue').trim() || '#A1B5A8';
+    const C_BEIGE = css.getPropertyValue('--almond').trim() || '#F5DFC5';
+    const C_ROSY = css.getPropertyValue('--redwood-700').trim() || '#7A3F30';
 
     if (userLat && userLng) {
         L.circleMarker([userLat, userLng], {

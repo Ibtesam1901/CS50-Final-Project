@@ -328,8 +328,8 @@
             map.removeLayer(userMarker);
         }
         const css = getComputedStyle(document.documentElement);
-        const beige = css.getPropertyValue('--color-beige').trim();
-        const dark = css.getPropertyValue('--color-dark-green').trim();
+        const beige = css.getPropertyValue('--almond').trim() || '#F5DFC5';
+        const dark = css.getPropertyValue('--redwood-900').trim() || '#3A1F17';
         const userIcon = L.divIcon({
             html: `<div style="background-color: ${beige}; width: 18px; height: 18px; border-radius: 50%; border: 3px solid ${dark};"></div>`,
             className: 'user-live-pin',
@@ -351,9 +351,9 @@
             markersLayer.clearLayers();
 
             const css = getComputedStyle(document.documentElement);
-            const rosy = css.getPropertyValue('--color-rosy-brown').trim();
-            const moss = css.getPropertyValue('--color-moss-green').trim();
-            const beige = css.getPropertyValue('--color-beige').trim();
+            const rosy = css.getPropertyValue('--redwood-700').trim() || '#7A3F30';
+            const moss = css.getPropertyValue('--cambridge-blue').trim() || '#A1B5A8';
+            const beige = css.getPropertyValue('--almond').trim() || '#F5DFC5';
 
             const bounds = [];
             if (currentLat && currentLng) {

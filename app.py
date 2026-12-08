@@ -197,9 +197,8 @@ def healthz():
 # ==============================================================================
 # FEED & CORE PAGES
 # ==============================================================================
-@app.route("/")
-def index():
-    """Production Real-Time Location-Driven Feed & Map with Auto-Expiry Filter"""
+def _render_feed():
+    """Shared helper to build and render the live mutual-aid feed."""
     user_id = session.get("user_id")
 
     # Real-time coordinates from session or database
@@ -235,33 +234,27 @@ def index():
            ORDER BY (p.urgency = 'urgent') DESC, p.created_at DESC"""
     )
 
-    # Calculate real-time distance and jitter coordinates for privacy
     posts = []
     for p in raw_posts:
         p_dict = dict(p)
-        # Jitter coordinates slightly (~100m) so exact home coordinates aren't publicly exposed
         p_dict["latitude"] = jitter_coordinate(p_dict.get("latitude"))
         p_dict["longitude"] = jitter_coordinate(p_dict.get("longitude"))
 
         if user_lat is not None and user_lng is not None and p_dict.get("latitude") and p_dict.get("longitude"):
-            dist = haversine_km(user_lat, user_lng, p_dict["latitude"], p_dict["longitude"])
-            p_dict["distance_km"] = dist
+            p_dict["distance_km"] = haversine_km(user_lat, user_lng, p_dict["latitude"], p_dict["longitude"])
         else:
             p_dict["distance_km"] = None
         posts.append(p_dict)
 
-    # Sort by urgency first, then nearest distance if user has coordinates
     if user_lat is not None and user_lng is not None:
         posts.sort(key=lambda x: (
             0 if x.get("urgency") == "urgent" else 1,
             x["distance_km"] if x["distance_km"] is not None else 999999
         ))
 
-    # Total completed acts of community mutual aid in the network
     impact_rows = db.execute("SELECT COUNT(*) AS count FROM posts WHERE status = 'completed'")
     impact_count = impact_rows[0]["count"] if impact_rows else 0
 
-    # B5: Recently Completed Mutual Aid strip (3-5 completed tasks, anonymized)
     recently_completed = db.execute(
         """SELECT p.title, p.post_type, p.neighborhood, p.completed_at, c.name AS category, c.icon AS category_icon
            FROM posts p
@@ -283,6 +276,47 @@ def index():
         user_lng=user_lng,
         has_real_coords=bool(user_lat and user_lng)
     )
+
+
+@app.route("/")
+def index():
+    """Public landing page for logged-out visitors; live feed for logged-in neighbours."""
+    if session.get("user_id"):
+        return _render_feed()
+
+    user_rows = db.execute("SELECT COUNT(*) AS cnt FROM users WHERE is_banned = 0")
+    user_count = user_rows[0]["cnt"] if user_rows else 0
+
+    impact_rows = db.execute("SELECT COUNT(*) AS cnt FROM posts WHERE status = 'completed'")
+    impact_count = impact_rows[0]["cnt"] if impact_rows else 0
+
+    latest_posts = db.execute(
+        """SELECT p.id, p.title, p.description, p.post_type, p.urgency, p.created_at,
+                  p.neighborhood, c.name AS category, c.icon AS category_icon, u.username
+           FROM posts p
+           JOIN users u ON u.id = p.user_id
+           JOIN categories c ON c.id = p.category_id
+           WHERE p.status = 'open'
+             AND p.is_hidden = 0
+             AND p.is_flagged = 0
+             AND (p.expires_at IS NULL OR p.expires_at > CURRENT_TIMESTAMP)
+             AND (p.created_at >= datetime('now', '-14 days'))
+           ORDER BY p.created_at DESC LIMIT 4"""
+    )
+
+    return render_template(
+        "landing.html",
+        user_count=user_count,
+        impact_count=impact_count,
+        locality_count=len(DAVANGERE_LOCALITIES),
+        latest_posts=latest_posts,
+    )
+
+
+@app.route("/feed")
+def feed_view():
+    """Full interactive community feed route (accessible logged-in or logged-out)."""
+    return _render_feed()
 
 
 @app.route("/map")

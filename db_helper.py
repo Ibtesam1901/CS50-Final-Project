@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+from datetime import date, datetime
 
 
 def normalize_database_url(raw_url):
@@ -97,7 +98,16 @@ class SQL:
                     if sql_trimmed.startswith("INSERT"):
                         row = result.fetchone()
                         return row[0] if row else None
-                    return [dict(r) for r in result.mappings().all()]
+                    rows = []
+                    for r in result.mappings().all():
+                        d = dict(r)
+                        for k, v in d.items():
+                            if isinstance(v, datetime):
+                                d[k] = v.strftime("%Y-%m-%d %H:%M:%S")
+                            elif isinstance(v, date):
+                                d[k] = v.isoformat()
+                        rows.append(d)
+                    return rows
                 return result.rowcount
 
         # SQLite path

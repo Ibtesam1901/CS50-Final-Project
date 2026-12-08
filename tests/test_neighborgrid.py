@@ -371,3 +371,26 @@ def test_map_page_and_post_detail_map_and_chat_ui(client):
     assert b"Encrypted" not in res_post.data
     assert b'class="local-time"' in res_post.data
     assert b'Z" title="' in res_post.data
+
+
+def test_landing_and_feed_routes(client):
+    res_home = client.get("/")
+    assert res_home.status_code == 200
+    assert b"Your neighbours are your best infrastructure" in res_home.data
+    assert b"mobileLogoutLink" not in res_home.data
+
+    res_feed = client.get("/feed")
+    assert res_feed.status_code == 200
+    assert b"Nearby Community Posts" in res_feed.data
+
+    u = _create_user("landinguser")
+    with client.session_transaction() as sess:
+        sess["user_id"] = u["id"]
+        sess["username"] = u["username"]
+        sess["is_admin"] = 0
+        sess["csrf_token"] = "tok"
+
+    res_auth_home = client.get("/")
+    assert res_auth_home.status_code == 200
+    assert b"Nearby Community Posts" in res_auth_home.data
+    assert b"mobileLogoutLink" in res_auth_home.data
