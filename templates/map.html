@@ -62,11 +62,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const markersLayer = L.layerGroup().addTo(map);
     let allPosts = [];
 
+    const css = getComputedStyle(document.documentElement);
+    const C_DARK = css.getPropertyValue('--color-dark-green').trim() || '#0A3323';
+    const C_MOSS = css.getPropertyValue('--color-moss-green').trim() || '#839958';
+    const C_BEIGE = css.getPropertyValue('--color-beige').trim() || '#F7F4D5';
+    const C_ROSY = css.getPropertyValue('--color-rosy-brown').trim() || '#D3968C';
+
     if (userLat && userLng) {
         L.circleMarker([userLat, userLng], {
             radius: 9,
-            fillColor: '#F2B705',
-            color: '#141B4D',
+            fillColor: C_BEIGE,
+            color: C_DARK,
             weight: 2,
             fillOpacity: 0.95
         }).addTo(map).bindPopup('<strong>Your area</strong>');
@@ -91,11 +97,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return;
 
             const isReq = p.post_type === 'request';
-            const color = isReq ? '#C23B2E' : '#2E7D50';
+            const color = isReq ? C_ROSY : C_MOSS;
             const marker = L.circleMarker([p.latitude, p.longitude], {
                 radius: p.urgency === 'urgent' ? 11 : 8,
                 fillColor: color,
-                color: '#FFFFFF',
+                color: C_BEIGE,
                 weight: 2,
                 fillOpacity: 0.92
             });

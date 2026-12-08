@@ -327,15 +327,18 @@
         if (userMarker) {
             map.removeLayer(userMarker);
         }
+        const css = getComputedStyle(document.documentElement);
+        const beige = css.getPropertyValue('--color-beige').trim();
+        const dark = css.getPropertyValue('--color-dark-green').trim();
         const userIcon = L.divIcon({
-            html: '<div style="background-color: #2563eb; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 12px rgba(37,99,235,0.8); animation: pulse 2s infinite;"></div>',
+            html: `<div style="background-color: ${beige}; width: 18px; height: 18px; border-radius: 50%; border: 3px solid ${dark};"></div>`,
             className: 'user-live-pin',
             iconSize: [18, 18],
             iconAnchor: [9, 9]
         });
         userMarker = L.marker([lat, lng], { icon: userIcon })
             .addTo(map)
-            .bindPopup("<strong>Aapki Location (You Are Here)</strong>");
+            .bindPopup("<strong>Your Location</strong>");
     }
 
     async function loadMapPins() {
@@ -347,6 +350,11 @@
             const posts = await res.json();
             markersLayer.clearLayers();
 
+            const css = getComputedStyle(document.documentElement);
+            const rosy = css.getPropertyValue('--color-rosy-brown').trim();
+            const moss = css.getPropertyValue('--color-moss-green').trim();
+            const beige = css.getPropertyValue('--color-beige').trim();
+
             const bounds = [];
             if (currentLat && currentLng) {
                 bounds.push([currentLat, currentLng]);
@@ -354,18 +362,18 @@
 
             posts.forEach(p => {
                 if (p.latitude && p.longitude) {
-                    const markerColor = p.post_type === 'request' ? '#dc2626' : '#15803d';
+                    const markerColor = p.post_type === 'request' ? rosy : moss;
                     const marker = L.circleMarker([p.latitude, p.longitude], {
                         radius: p.urgency === 'urgent' ? 12 : 9,
                         fillColor: markerColor,
-                        color: '#ffffff',
+                        color: beige,
                         weight: 2,
                         opacity: 1,
-                        fillOpacity: 0.9
+                        fillOpacity: 0.92
                     });
 
                     const distanceBadge = p.distance_km !== null 
-                        ? `<div class="badge bg-success-subtle text-success border border-success-subtle mb-1"><i class="fa-solid fa-person-walking me-1"></i>${p.distance_km} km away</div>` 
+                        ? `<div class="badge bg-success-subtle text-success border mb-1"><i class="fa-solid fa-person-walking me-1"></i>${p.distance_km} km away</div>` 
                         : '';
 
                     const popupContent = `
@@ -376,14 +384,14 @@
                                 </span>
                                 <span class="badge bg-secondary" style="font-size: 10px;">${p.category}</span>
                             </div>
-                            ${p.urgency === 'urgent' ? '<span class="badge bg-danger mb-1" style="font-size: 10px;">URGENT</span>' : ''}
-                            <h6 style="margin-top: 4px; margin-bottom: 4px; font-weight: bold; color: #1e293b;">${p.title}</h6>
+                            ${p.urgency === 'urgent' ? '<span class="badge bg-danger mb-1" style="font-size: 10px;">Urgent</span>' : ''}
+                            <h6 style="margin-top: 4px; margin-bottom: 4px; font-weight: bold;">${p.title}</h6>
                             ${distanceBadge}
-                            <p style="font-size: 12px; color: #475569; margin-bottom: 4px;">
+                            <p style="font-size: 12px; margin-bottom: 4px;">
                                 <i class="fa-solid fa-location-dot text-danger"></i> ${p.location_details || p.neighborhood}
                             </p>
                             <div class="small text-muted mb-2">Posted by ${p.username}</div>
-                            <a href="/post/${p.id}" class="btn btn-sm btn-success text-white py-1 w-100 fw-semibold" style="font-size: 12px;">View &amp; Connect</a>
+                            <a href="/post/${p.id}" class="btn btn-sm btn-primary w-100 fw-semibold">View post</a>
                         </div>
                     `;
                     marker.bindPopup(popupContent);
