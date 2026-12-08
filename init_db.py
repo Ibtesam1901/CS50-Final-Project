@@ -104,6 +104,16 @@ def _init_postgres(raw_url):
             idempotency_key TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""",
+        """CREATE TABLE IF NOT EXISTS admin_audit_logs (
+            id SERIAL PRIMARY KEY,
+            admin_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            action TEXT NOT NULL,
+            target_type TEXT NOT NULL,
+            target_id INTEGER NOT NULL,
+            reason TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_audit_admin ON admin_audit_logs(admin_id, created_at)",
         "CREATE INDEX IF NOT EXISTS idx_posts_feed ON posts (neighborhood, status, is_hidden, urgency, created_at)",
         "CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status)",
         "CREATE INDEX IF NOT EXISTS idx_posts_category ON posts(category_id)",
@@ -172,6 +182,7 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_post ON messages(post_id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(post_id, id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id, is_read);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_admin ON admin_audit_logs(admin_id, created_at);")
 
     conn.commit()
     conn.close()

@@ -394,3 +394,37 @@ def test_landing_and_feed_routes(client):
     assert res_auth_home.status_code == 200
     assert b"Nearby Community Posts" in res_auth_home.data
     assert b"mobileLogoutLink" in res_auth_home.data
+
+
+def test_security_headers_request_id_and_healthz_latency(client):
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    assert res.json["status"] == "ok"
+    assert res.json["db"] == "connected"
+    assert isinstance(res.json["db_latency_ms"], (int, float))
+    assert res.headers.get("X-Request-ID")
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "DENY"
+    assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert "Content-Security-Policy" in res.headers
+
+
+def test_admin_audit_log_recorded_on_moderation(client):
+    admin = _create_user("audit_admin", is_admin=1)
+    author = _create_user("audit_author")
+    pid = _create_post(author["id"])
+
+    with client.session_transaction() as sess:
+        sess["user_id"] = admin["id"]
+        sess["username"] = admin["username"]
+        sess["is_admin"] = 1
+        sess["csrf_token"] = "tok"
+
+    res = client.post(f"/admin/post/{pid}/hide", data={"csrf_token": "tok"})
+    assert res.status_code in (302, 200)
+    logs = db.execute(
+        "SELECT * FROM admin_audit_logs WHERE admin_id = ? AND target_id = ? AND action = 'hide_post'",
+        admin["id"], pid,
+    )
+    assert len(logs) == 1
+    assert logs[0]["target_type"] == "post"

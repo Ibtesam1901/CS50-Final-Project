@@ -1,12 +1,15 @@
 import os
 import math
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import Flask, flash, redirect, render_template, request, session, jsonify, abort
 from werkzeug.security import check_password_hash, generate_password_hash
 from init_db import init_db
-from db_helper import SQL_PROVIDER
+from extensions import db
+from blueprints.health import health_bp
+from logging_config import configure_observability
 from config import DEFAULT_CITY, DEFAULT_CENTER, SERVICE_BOUNDS, DAVANGERE_LOCALITIES, is_within_service_area
 from helpers import (
     apology, login_required, admin_required, check_commercial_content,
@@ -27,6 +30,8 @@ init_db()
 
 # Configure application
 app = Flask(__name__)
+configure_observability(app)
+app.register_blueprint(health_bp)
 
 # Production-grade secret key configuration
 IS_PRODUCTION = bool(os.environ.get("FLASK_ENV") == "production" or os.environ.get("RENDER"))
@@ -42,13 +47,13 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 if IS_PRODUCTION:
     app.config["SESSION_COOKIE_SECURE"] = True
 
-# Rate limiting setup
+# Rate limiting setup (uses REDIS_URL / RATELIMIT_STORAGE_URI when configured)
 if HAS_LIMITER:
     limiter = Limiter(
         get_remote_address,
         app=app,
         default_limits=["300 per hour", "60 per minute"],
-        storage_uri="memory://"
+        storage_uri=os.environ.get("RATELIMIT_STORAGE_URI") or os.environ.get("REDIS_URL") or "memory://"
     )
 else:
     class DummyLimiter:
@@ -70,7 +75,21 @@ def _compute_asset_version():
 
 ASSET_VERSION = _compute_asset_version()
 
-# Ensure responses aren't cached for HTML, but allow caching for versioned static assets
+# Ensure responses aren't cached for HTML, allow caching for versioned static assets,
+# and attach standard OWASP security headers.
+_CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
+    "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
+    "connect-src 'self' https://nominatim.openstreetmap.org; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+
 @app.after_request
 def after_request(response):
     if request.path.startswith("/static/") and request.args.get("v"):
@@ -79,13 +98,15 @@ def after_request(response):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Expires"] = 0
         response.headers["Pragma"] = "no-cache"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+    if IS_PRODUCTION and request.is_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
-# Connect to database (configurable path)
-db_url = os.environ.get("DATABASE_PATH", "neighborgrid.db")
-if not db_url.startswith("sqlite:///"):
-    db_url = f"sqlite:///{db_url}"
-db = SQL_PROVIDER(db_url)
+# Shared database instance imported from extensions.py
 
 # Haversine distance formula (in Kilometers) for real-time proximity sorting
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -175,23 +196,7 @@ def inject_notifications():
         }
 
 
-# ==============================================================================
-# HEALTHCHECK ENDPOINT (FOR UPTIME MONITORS / RENDER KEEP-ALIVE)
-# ==============================================================================
-@app.route("/health")
-def health():
-    """Lightweight 200 OK endpoint for Render uptime pingers to prevent sleep"""
-    return jsonify({"status": "healthy", "service": "NeighborGrid", "uptime": "active"}), 200
-
-
-@app.route("/healthz")
-def healthz():
-    """Readiness healthcheck verifying database connectivity for zero-downtime deploys."""
-    try:
-        db.execute("SELECT 1 AS ok")
-        return jsonify({"status": "ok", "db": "connected"}), 200
-    except Exception:
-        return jsonify({"status": "error", "db": "unavailable"}), 503
+# Healthcheck routes (/health, /healthz) registered via blueprints.health.health_bp
 
 
 # ==============================================================================
@@ -1615,6 +1620,20 @@ def admin_reports():
     return render_template("admin_reports.html", reports=reports)
 
 
+def _log_admin_action(action, target_type, target_id, reason=None):
+    """Persist an immutable audit trail entry for admin moderation actions."""
+    admin_id = session.get("user_id")
+    if not admin_id:
+        return
+    try:
+        db.execute(
+            "INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, reason) VALUES (?, ?, ?, ?, ?)",
+            admin_id, action, target_type, target_id, reason,
+        )
+    except Exception as exc:
+        app.logger.warning("Failed to write admin audit log: %s", exc)
+
+
 @app.route("/admin/report/<int:report_id>/dismiss", methods=["POST"])
 @admin_required
 def admin_dismiss_report(report_id):
@@ -1627,6 +1646,7 @@ def admin_dismiss_report(report_id):
         post_id = report_rows[0]["post_id"]
         db.execute("UPDATE posts SET is_flagged = 0 WHERE id = ?", post_id)
         db.execute("DELETE FROM reports WHERE id = ?", report_id)
+        _log_admin_action("dismiss_report", "report", report_id, f"post_id={post_id}")
         flash("Report dismissed. Post has been cleared.", "success")
     return redirect("/admin/reports")
 
@@ -1639,6 +1659,7 @@ def admin_hide_post(post_id):
         return apology("Invalid security token", 400)
 
     db.execute("UPDATE posts SET is_hidden = 1 WHERE id = ?", post_id)
+    _log_admin_action("hide_post", "post", post_id)
     flash(f"Post #{post_id} has been hidden from all mohalla feeds.", "success")
     return redirect("/admin/reports")
 
@@ -1651,6 +1672,7 @@ def admin_unhide_post(post_id):
         return apology("Invalid security token", 400)
 
     db.execute("UPDATE posts SET is_hidden = 0, is_flagged = 0 WHERE id = ?", post_id)
+    _log_admin_action("unhide_post", "post", post_id)
     flash(f"Post #{post_id} has been restored to visible status.", "success")
     return redirect("/admin/reports")
 
@@ -1663,6 +1685,7 @@ def admin_delete_post(post_id):
         return apology("Invalid security token", 400)
 
     db.execute("DELETE FROM posts WHERE id = ?", post_id)
+    _log_admin_action("delete_post", "post", post_id)
     flash(f"Post #{post_id} permanently removed.", "success")
     return redirect("/admin/reports")
 
@@ -1676,6 +1699,7 @@ def admin_ban_user(user_id):
 
     db.execute("UPDATE users SET is_banned = 1 WHERE id = ?", user_id)
     db.execute("UPDATE posts SET is_hidden = 1 WHERE user_id = ?", user_id)
+    _log_admin_action("ban_user", "user", user_id)
     flash(f"User #{user_id} has been suspended and their posts hidden.", "warning")
     return redirect("/admin/reports")
 

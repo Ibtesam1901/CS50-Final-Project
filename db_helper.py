@@ -46,7 +46,13 @@ class SQL:
             self.pg_url = normalize_database_url(env_db_url)
             self.backend = "postgres"
             from sqlalchemy import create_engine
-            self.engine = create_engine(self.pg_url, pool_pre_ping=True)
+            self.engine = create_engine(
+                self.pg_url,
+                pool_pre_ping=True,
+                pool_recycle=300,
+                pool_size=int(os.environ.get("DB_POOL_SIZE", "5")),
+                max_overflow=int(os.environ.get("DB_MAX_OVERFLOW", "10")),
+            )
             self.db_path = None
         else:
             self.backend = "sqlite"
