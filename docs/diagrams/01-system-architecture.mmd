@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D', 'secondaryColor': '#A1B5A8', 'tertiaryColor': '#DFA477'}}}%%
+flowchart TD
+    Browser["Client Browser (HTML5, Bootstrap 5, Leaflet, JS)"]
+    CDNs["External CDNs (Bootstrap, Font Awesome, Leaflet, Google Fonts)"]
+    OSM["OpenStreetMap Tiles & Nominatim API"]
+    Render["Render Web Service (HTTPS / TLS Termination)"]
+    Gunicorn["Gunicorn WSGI (--workers 1 --threads 4)"]
+    FlaskApp["Flask App (app.py + blueprints/health.py)"]
+    DAL["Dual-Dialect Data Layer (db_helper.py + extensions.py)"]
+    SQLite["SQLite (neighborgrid.db - Local Dev / Pytest)"]
+    Postgres["PostgreSQL (DATABASE_URL - Render Production)"]
+    Sentry["Sentry Error Tracking (Optional SENTRY_DSN)"]
+    Redis["Redis Rate-Limit Store (Optional REDIS_URL)"]
+
+    Browser <-->|"HTTPS SSR + JSON APIs"| Render
+    Browser -.->|"Static CSS/JS/Fonts"| CDNs
+    Browser -.->|"Map Tiles & Geocoding"| OSM
+    Render --> Gunicorn
+    Gunicorn --> FlaskApp
+    FlaskApp --> DAL
+    DAL -->|"DATABASE_URL unset"| SQLite
+    DAL -->|"DATABASE_URL set"| Postgres
+    FlaskApp -.->|"Exceptions (if SENTRY_DSN)"| Sentry
+    FlaskApp -.->|"Rate-limit counters"| Redis

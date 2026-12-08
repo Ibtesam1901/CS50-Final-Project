@@ -1,0 +1,138 @@
+erDiagram
+    users ||--o{ posts : "creates"
+    users ||--o{ matches : "responds_to"
+    users ||--o{ reports : "files"
+    users ||--o{ ratings : "gives"
+    users ||--o{ ratings : "receives"
+    users ||--o{ messages : "sends"
+    users ||--o{ messages : "receives"
+    users ||--o{ recovery_codes : "owns"
+    users ||--o{ banned_identifiers : "blocked_by"
+    users ||--o{ security_logs : "records"
+    users ||--o{ admin_audit_logs : "performs"
+    categories ||--o{ posts : "classifies"
+    posts ||--o{ matches : "receives"
+    posts ||--o{ reports : "flagged_in"
+    posts ||--o{ ratings : "rated_on"
+    posts ||--o{ messages : "threaded_under"
+
+    users {
+        int id PK
+        text username UK
+        text email UK
+        text hash
+        text neighborhood
+        text pincode
+        text phone
+        text bio
+        real latitude
+        real longitude
+        int is_admin
+        int is_banned
+        int failed_login_count
+        timestamp locked_until
+        int session_version
+        int must_change_password
+        timestamp username_changed_at
+        timestamp created_at
+    }
+    categories {
+        int id PK
+        text name UK
+        text description
+        text icon
+    }
+    posts {
+        int id PK
+        int user_id FK
+        text post_type
+        int category_id FK
+        text title
+        text description
+        text urgency
+        text neighborhood
+        text location_details
+        real latitude
+        real longitude
+        text status
+        int is_hidden
+        int is_flagged
+        timestamp last_reposted_at
+        int repost_count
+        timestamp expires_at
+        timestamp created_at
+        timestamp updated_at
+        timestamp completed_at
+    }
+    matches {
+        int id PK
+        int post_id FK
+        int responder_id FK
+        text message
+        text status
+        timestamp created_at
+    }
+    reports {
+        int id PK
+        int post_id FK
+        int reporter_id FK
+        text reason
+        timestamp created_at
+    }
+    ratings {
+        int id PK
+        int post_id FK
+        int rater_id FK
+        int recipient_id FK
+        int score
+        text feedback
+        timestamp created_at
+    }
+    messages {
+        int id PK
+        int post_id FK
+        int sender_id FK
+        int receiver_id FK
+        text content
+        int is_read
+        timestamp read_at
+        text idempotency_key
+        timestamp created_at
+    }
+    recovery_codes {
+        int id PK
+        int user_id FK
+        text code_hash
+        timestamp used_at
+        timestamp created_at
+    }
+    banned_identifiers {
+        int id PK
+        int user_id FK
+        text identifier_type
+        text identifier_hash
+        timestamp created_at
+    }
+    ip_rate_limits {
+        int id PK
+        text ip_address
+        text action
+        int attempts
+        timestamp window_start
+    }
+    security_logs {
+        int id PK
+        int user_id FK
+        text event
+        text details
+        timestamp created_at
+    }
+    admin_audit_logs {
+        int id PK
+        int admin_id FK
+        text action
+        text target_type
+        int target_id
+        text reason
+        timestamp created_at
+    }

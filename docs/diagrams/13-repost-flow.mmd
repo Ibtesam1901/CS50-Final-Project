@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart TD
+    Req["POST /post/<id>/repost"]
+    Rate{"@limiter 5/hour OK?"}
+    CSRF{"verify_csrf()?"}
+    Owner{"Exists, owner matches, not banned?"}
+    State{"status=='open' and is_hidden==0?"}
+    Cap{"repost_count < 3?"}
+    Cool{"last_reposted_at > 24h ago or NULL?"}
+    Update["UPDATE created_at, updated_at, last_reposted_at=NOW, repost_count+=1"]
+
+    Req --> Rate
+    Rate -->|"No"| E429["429 Too Many Requests"]
+    Rate -->|"Yes"| CSRF
+    CSRF -->|"No"| E400["400 Invalid Token"]
+    CSRF -->|"Yes"| Owner
+    Owner -->|"No"| E403["403 / 404"]
+    Owner -->|"Yes"| State
+    State -->|"No"| E409a["409 Wrong State"]
+    State -->|"Yes"| Cap
+    Cap -->|"No"| E409b["409 Max 3 Reposts"]
+    Cap -->|"Yes"| Cool
+    Cool -->|"No"| E409c["409 Cooldown Active"]
+    Cool -->|"Yes"| Update

@@ -1,0 +1,18 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart LR
+    Dev["Developer Push (git push origin main)"]
+    GH["GitHub Repo (Ibtesam1901/CS50-Final-Project)"]
+    CI["GitHub Actions CI (ruff + pytest SQLite & Postgres 16)"]
+    RenderBuild["Render Build (pip install -r requirements.txt)"]
+    Gunicorn["Render Runtime (Procfile: gunicorn --workers 1 --threads 4)"]
+    InitStartup["App Startup (init_db() idempotent migrations)"]
+    PG["Render Managed PostgreSQL (DATABASE_URL)"]
+    Health["Render Health Check (/healthz)"]
+
+    Dev --> GH
+    GH --> CI
+    GH -->|"Auto-Deploy on main"| RenderBuild
+    RenderBuild --> Gunicorn
+    Gunicorn --> InitStartup
+    InitStartup --> PG
+    RenderBuild -->|"Zero-downtime probe"| Health

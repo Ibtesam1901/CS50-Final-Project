@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+sequenceDiagram
+    autonumber
+    participant Tab as Browser Tab (main.js / post_detail.js)
+    participant Vis as Page Visibility API
+    participant API as Flask Polling APIs
+
+    Note over Tab: Feed updates: 10s | Chat: 3s (15s hidden) | Notifs: 18s
+    loop Active Interval
+        Tab->>API: GET /api/notifications/summary (18s)
+        API-->>Tab: JSON unread count + latest message
+        Tab->>API: GET /api/posts/updates?since=... (10s)
+        API-->>Tab: JSON new/updated posts count -> sticky pill
+    end
+    Vis-->>Tab: visibilitychange (hidden -> throttle/pause)
+    Vis-->>Tab: visibilitychange (visible -> immediate fetch)

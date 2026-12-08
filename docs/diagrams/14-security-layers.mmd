@@ -1,0 +1,9 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart LR
+    L1["1. Transport & Headers (HTTPS, HSTS, strict CSP + nonce, X-Frame-Options: DENY)"]
+    L2["2. Rate Limiting & Lockout (Flask-Limiter, ip_rate_limits, 5-fail/15m lockout)"]
+    L3["3. Session & CSRF (HttpOnly/SameSite=Lax/Secure, session_version, verify_csrf)"]
+    L4["4. Authorization & Privacy (@login_required, @admin_required, 403 checks, ~100m jitter)"]
+    L5["5. Data & Content Safety (Parameterized SQL, Commercial/PII filters, HMAC banned_identifiers)"]
+
+    L1 --> L2 --> L3 --> L4 --> L5

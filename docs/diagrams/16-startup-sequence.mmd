@@ -1,0 +1,17 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+sequenceDiagram
+    autonumber
+    participant Gunicorn as Gunicorn (Procfile)
+    participant App as app.py
+    participant InitDB as init_db.py
+    participant Ext as extensions.py / db_helper.py
+    participant Obs as logging_config.py
+
+    Gunicorn->>App: Import app:app
+    App->>InitDB: init_db() (CREATE IF NOT EXISTS, ALTER missing cols, backfill banned_identifiers)
+    App->>App: Flask(__name__) + SECRET_KEY check (fail-fast in prod)
+    App->>Obs: configure_observability(app) (JSON logger + optional Sentry)
+    App->>App: register_blueprint(health_bp)
+    App->>App: Configure Limiter (REDIS_URL / RATELIMIT_STORAGE_URI / memory://)
+    App->>Ext: db = create_db() (Postgres pool or SQLite)
+    App-->>Gunicorn: Ready to serve requests

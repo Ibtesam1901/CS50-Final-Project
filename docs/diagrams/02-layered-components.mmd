@@ -1,0 +1,35 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart TB
+    subgraph Presentation ["Presentation Layer"]
+        Templates["Jinja2 Templates (templates/*.html + partials/logo.html)"]
+        CSS["Design System (static/css/theme.css)"]
+        JS["Client Scripts (static/js/*.js)"]
+    end
+
+    subgraph Application ["Application & Routing Layer"]
+        Routes["Flask Routes (app.py)"]
+        HealthBP["Health Blueprint (blueprints/health.py)"]
+        Obs["Observability (logging_config.py)"]
+    end
+
+    subgraph Domain ["Domain & Security Layer"]
+        Helpers["Validators, Filters, HMAC, Recovery Codes (helpers.py)"]
+        Config["Davangere Bounds, Localities & Center (config.py)"]
+    end
+
+    subgraph Persistence ["Data Access & Schema Layer"]
+        Ext["Shared DB Extension (extensions.py)"]
+        DBH["SQL Wrapper & Dialect Translator (db_helper.py)"]
+        InitDB["Idempotent Migrations (init_db.py + schema.sql)"]
+    end
+
+    Templates --> Routes
+    CSS --> Templates
+    JS --> Templates
+    Routes --> Helpers
+    Routes --> Config
+    Routes --> Obs
+    Routes --> Ext
+    HealthBP --> Ext
+    Ext --> DBH
+    InitDB --> DBH

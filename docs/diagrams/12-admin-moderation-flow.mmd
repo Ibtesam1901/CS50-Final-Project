@@ -1,0 +1,13 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart TD
+    Admin["Admin views /admin/reports"]
+    Ban["POST /admin/user/<id>/ban (CSRF + @admin_required)"]
+    Norm["Normalize email (lowercase, Gmail dot/+tag) & phone (last 10 digits)"]
+    HMAC["Compute HMAC-SHA256 using SECRET_KEY"]
+    StoreBan["INSERT banned_identifiers"]
+    UpdateUser["UPDATE users SET is_banned=1, session_version=session_version+1"]
+    HidePosts["UPDATE posts SET is_hidden=1 WHERE user_id=?"]
+    Audit["INSERT admin_audit_logs ('ban_user')"]
+    NextReq["Banned user's next request hits before_request -> session.clear() -> /login"]
+
+    Admin --> Ban --> Norm --> HMAC --> StoreBan --> UpdateUser --> HidePosts --> Audit --> NextReq

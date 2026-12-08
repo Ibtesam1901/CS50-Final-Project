@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+stateDiagram-v2
+    [*] --> open : POST /post/new
+    open --> open : POST /post/<id>/edit or /repost (24h cooldown, max 3)
+    open --> in_progress : POST /match/<id>/accept (owner accepts helper)
+    open --> cancelled : POST /post/<id>/cancel (owner)
+    in_progress --> completed : POST /post/<id>/complete (owner)
+    in_progress --> cancelled : POST /post/<id>/cancel (owner)
+    completed --> [*] : Ratings unlocked
+    cancelled --> [*]
+
+    note right of open
+        Admin can set is_hidden=1 (/admin/post/<id>/hide)
+        or restore is_hidden=0 (/admin/post/<id>/unhide).
+        Owner or Admin can permanently DELETE (/post/<id>/delete).
+    end note

@@ -179,3 +179,11 @@ Developed by **Syed Hassan Ibtesam** for Harvard University's **CS50x: Introduct
 - Maps powered by [Leaflet.js](https://leafletjs.com/) and [OpenStreetMap](https://www.openstreetmap.org/).
 - Reverse geocoding via OpenStreetMap Nominatim.
 - Icons by [Font Awesome](https://fontawesome.com/).
+
+---
+
+## 9. Technical Documentation
+
+For the complete engineering handbook (architecture, ER diagram, data dictionary, security model, design system, route reference, git decision log, and 16 Mermaid diagrams):
+- **Main Handbook:** [docs/TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md)
+- **Mermaid Diagrams:** [docs/diagrams/](docs/diagrams/)

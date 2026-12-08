@@ -1,0 +1,19 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+sequenceDiagram
+    autonumber
+    participant O as Post Owner
+    participant H as Neighbour (Helper)
+    participant App as Flask App
+    participant DB as Database
+
+    O->>App: POST /post/new (filters: commercial + private address + Davangere bounds)
+    App->>DB: INSERT posts (status='open')
+    H->>App: POST /post/<id>/respond (offer message)
+    App->>DB: INSERT matches (status='pending')
+    O->>App: POST /match/<match_id>/accept
+    App->>DB: UPDATE matches (accepted / declined) & posts (status='in_progress')
+    Note over O,H: Private 1-to-1 chat unlocked
+    O->>App: POST /post/<id>/complete
+    App->>DB: UPDATE posts (status='completed', completed_at=NOW)
+    O->>App: POST /post/<id>/rate (score 1-5 + review)
+    App->>DB: INSERT ratings

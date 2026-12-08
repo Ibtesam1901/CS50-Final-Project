@@ -1,0 +1,32 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart TD
+    Landing["/ (Landing Page for Visitors)"]
+    Feed["/feed or / (Feed for Logged-in Users)"]
+    Map["/map (Davangere Interactive Map)"]
+    Guidelines["/guidelines (Safety & Rules)"]
+    Login["/login"]
+    Forgot["/forgot-password"]
+    Register["/register"]
+    RecCodes["/recovery-codes (One-Time)"]
+    NewPost["/post/new"]
+    PostDetail["/post/<id> (Details + Chat + Ratings)"]
+    Dashboard["/dashboard (My Posts & Offers)"]
+    ProfileEdit["/profile/edit (Settings & Security)"]
+    PublicProf["/profile/<username>"]
+    Admin["/admin/reports (Admin Only)"]
+
+    Landing --> Feed
+    Landing --> Map
+    Landing --> Guidelines
+    Landing --> Login
+    Landing --> Register
+    Login --> Forgot
+    Register --> RecCodes --> Feed
+    Login --> Feed
+    Feed --> NewPost
+    Feed --> PostDetail
+    Feed --> Map
+    Feed --> Dashboard
+    Feed --> ProfileEdit
+    ProfileEdit --> PublicProf
+    Feed --> Admin

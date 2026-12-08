@@ -1,0 +1,21 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+sequenceDiagram
+    autonumber
+    participant S as Sender (Owner or Accepted Helper)
+    participant JS as post_detail.js
+    participant App as Flask (/post/<id>/messages)
+    participant DB as Database
+
+    S->>JS: Types message & presses Enter / Send
+    JS->>App: POST JSON (content, idempotency_key, csrf_token)
+    App->>App: @login_required + @limiter(30/min) + verify_csrf()
+    App->>DB: Verify participant is Owner or Accepted Responder
+    alt Not participant
+        App-->>JS: 403 Forbidden
+    else Participant verified
+        App->>DB: Check idempotency_key -> INSERT messages
+        App-->>JS: 201/200 JSON (message id)
+        JS->>App: GET /api/threads/<id>/messages?after=lastMessageId
+        App->>DB: Mark incoming messages is_read=1, read_at=NOW
+        App-->>JS: JSON messages + last_read_id + post_status
+    end

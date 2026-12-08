@@ -1,0 +1,29 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant L as logging_config (before_request)
+    participant S as app.before_request (Auth & Nonce)
+    participant R as Flask-Limiter
+    participant H as Route Handler
+    participant T as Jinja2 / JSON
+    participant A as app.after_request (Headers)
+
+    B->>L: HTTP Request
+    L->>L: Generate g.request_id & start timer
+    L->>S: Forward request
+    S->>S: Generate g.csp_nonce & ensure csrf_token
+    alt User logged in
+        S->>S: Check users.is_banned, session_version, must_change_password
+    end
+    S->>R: Check route rate limits
+    alt Limit exceeded
+        R-->>B: 429 Too Many Requests (429.html)
+    else Allowed
+        R->>H: Dispatch to route handler
+        H->>H: verify_csrf() on POST + domain validation + DB query
+        H->>T: Render template (auto-escaped) or jsonify()
+        T->>A: Response
+        A->>A: Attach Cache-Control, CSP (nonce), X-Frame-Options, X-Content-Type-Options, Referrer-Policy
+        A-->>B: HTTP Response + X-Request-ID
+    end

@@ -1,0 +1,16 @@
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
+flowchart TD
+    Start(["Visitor opens /register"])
+    Submit["POST /register (CSRF + IP limit check)"]
+    ValFields{"Valid username, email, strong password, Davangere bounds?"}
+    ValBan{"Banned or duplicate normalized email/phone?"}
+    CreateUser["INSERT users + 8 hashed recovery_codes + security_logs"]
+    ShowCodes["Redirect /recovery-codes (one-time Copy / Download .txt)"]
+    ConfirmCodes["POST /recovery-codes (checkbox saved_confirmed=on)"]
+    HomeFeed["Authenticated Feed (/)"]
+
+    Start --> Submit --> ValFields
+    ValFields -->|"No"| Err400["400 Apology"]
+    ValFields -->|"Yes"| ValBan
+    ValBan -->|"Yes"| Err403["403 / 400 Rejected"]
+    ValBan -->|"No"| CreateUser --> ShowCodes --> ConfirmCodes --> HomeFeed
