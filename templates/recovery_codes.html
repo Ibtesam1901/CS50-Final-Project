@@ -1,0 +1,62 @@
+{% extends "layout.html" %}
+
+{% block title %}Save Recovery Codes{% endblock %}
+
+{% block main %}
+<div class="row justify-content-center py-3">
+    <div class="col-md-8 col-lg-6">
+        <div class="card p-4 p-md-5">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="ng-feature-icon mb-0">
+                    <i class="fa-solid fa-key" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <h1 class="h3 mb-1">Save your recovery codes</h1>
+                    <p class="small text-muted mb-0">Each code works once if you ever forget your password. We will not show them again.</p>
+                </div>
+            </div>
+
+            <div class="alert alert-warning mb-4" role="alert">
+                <i class="fa-solid fa-shield-halved me-2" aria-hidden="true"></i>
+                Store these 8 codes in a password manager or write them down somewhere safe.
+            </div>
+
+            <div id="recoveryCodesGrid" class="row g-2 mb-4" data-codes="{{ codes|join('\n') }}">
+                {% for code in codes %}
+                <div class="col-6">
+                    <div class="p-2 border rounded-2 text-center font-monospace fw-bold bg-light">
+                        {{ code }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                <button type="button" id="copyRecoveryCodesBtn" class="btn btn-outline-primary flex-grow-1">
+                    <i class="fa-solid fa-copy me-1" aria-hidden="true"></i> Copy codes
+                </button>
+                <button type="button" id="downloadRecoveryCodesBtn" class="btn btn-outline-primary flex-grow-1">
+                    <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download .txt
+                </button>
+            </div>
+
+            <form action="/recovery-codes" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="savedConfirmed" name="saved_confirmed" required>
+                    <label class="form-check-label fw-semibold" for="savedConfirmed">
+                        I have saved these recovery codes in a safe place
+                    </label>
+                </div>
+                <button type="submit" id="continueAfterCodesBtn" class="btn btn-primary w-100" disabled>
+                    Continue to NeighborGrid
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/recovery_codes.js') }}?v={{ ASSET_VERSION }}"></script>
+{% endblock %}

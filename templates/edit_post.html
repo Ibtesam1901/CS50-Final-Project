@@ -103,13 +103,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-    const desc = document.getElementById('description');
-    const counter = document.getElementById('charCounter');
-    if (desc && counter) {
-        desc.addEventListener('input', () => {
-            counter.textContent = `${desc.value.length} / 1000 characters`;
-        });
-    }
-</script>
+<script src="{{ url_for('static', filename='js/post_form.js') }}?v={{ ASSET_VERSION }}"></script>
 {% endblock %}

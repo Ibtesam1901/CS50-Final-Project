@@ -1,5 +1,8 @@
 import re
 import os
+import hmac
+import hashlib
+import secrets
 import sqlite3
 from urllib.parse import urlparse, urljoin
 from functools import wraps
@@ -174,3 +177,60 @@ def is_owner_or_admin(owner_id):
     """Return True if current session user owns the resource or is an admin."""
     uid = session.get("user_id")
     return bool(uid and (uid == owner_id or session.get("is_admin")))
+
+
+# ==============================================================================
+# 7. IDENTIFIER NORMALIZATION, HMAC & RECOVERY CODES
+# ==============================================================================
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def normalize_email(email):
+    """Normalize email: lowercase, trim, and strip +tag/dots for gmail.com."""
+    if not email:
+        return ""
+    cleaned = email.strip().lower()
+    if "@" not in cleaned:
+        return cleaned
+    local, domain = cleaned.split("@", 1)
+    if domain in ("gmail.com", "googlemail.com"):
+        domain = "gmail.com"
+        local = local.split("+", 1)[0].replace(".", "")
+    return f"{local}@{domain}"
+
+
+def normalize_phone(phone):
+    """Normalize phone: keep digits only and take the last 10 digits."""
+    if not phone:
+        return ""
+    digits = re.sub(r"\D+", "", str(phone))
+    if len(digits) < 10:
+        return digits
+    return digits[-10:]
+
+
+def hmac_identifier(normalized_value, secret_key):
+    """Compute keyed HMAC-SHA256 hex digest for banned/duplicate identifier matching."""
+    if not normalized_value:
+        return ""
+    key_bytes = (secret_key or "neighborgrid-dev-hmac").encode("utf-8")
+    return hmac.new(key_bytes, normalized_value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def generate_recovery_codes(count=8):
+    """Generate `count` single-use recovery codes formatted as XXXXX-XXXXX."""
+    codes = []
+    for _ in range(count):
+        left = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(5))
+        right = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(5))
+        codes.append(f"{left}-{right}")
+    return codes
+
+
+def validate_password_strength(password):
+    """Validate password meets minimum security rules (8+ chars, letter + digit)."""
+    if not password or len(password) < 8:
+        return False, "Password must be at least 8 characters long."
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        return False, "Password must include at least one letter and one number."
+    return True, None

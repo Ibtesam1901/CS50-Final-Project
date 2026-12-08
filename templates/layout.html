@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#3A1F17">
+    <meta name="csrf-token" content="{{ session.get('csrf_token', '') }}">
     <title>{% block title %}Home{% endblock %} &middot; NeighborGrid</title>
     
     <!-- Meta tags for SEO & Social previews -->
@@ -63,12 +64,15 @@
                         <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Moderation
                     </a>
                     {% endif %}
-                    <a class="ng-nav-link {{ 'active' if request.endpoint == 'profile' else '' }}" href="/profile/{{ session.get('username') }}">
-                        <i class="fa-solid fa-user" aria-hidden="true"></i> {{ session.get('username') }}
+                    <a class="ng-nav-link {{ 'active' if request.endpoint in ['profile', 'profile_edit'] else '' }}" href="/profile/edit">
+                        <i class="fa-solid fa-user-gear" aria-hidden="true"></i> {{ session.get('username') }}
                     </a>
-                    <a class="ng-logout-btn ms-1" href="/logout" aria-label="Log out">
-                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
-                    </a>
+                    <form action="/logout" method="post" class="d-inline ms-1">
+                        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                        <button type="submit" class="ng-logout-btn" aria-label="Log out">
+                            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
+                        </button>
+                    </form>
                 {% else %}
                     <a class="ng-nav-link" href="/#how-it-works">How it works</a>
                     <a class="ng-nav-link" href="/#features">Features</a>
@@ -106,7 +110,7 @@
                             <span class="ng-badge ms-auto {% if not unread_notifications_count or unread_notifications_count == 0 %}d-none{% endif %}">{{ unread_notifications_count or 0 }}</span>
                         </a>
                     </li>
-                    <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'profile' else '' }}" href="/profile/{{ session.get('username') }}"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ session.get('username') }}</a></li>
+                    <li><a class="ng-nav-link {{ 'active' if request.endpoint in ['profile', 'profile_edit'] else '' }}" href="/profile/edit"><i class="fa-solid fa-user-gear" aria-hidden="true"></i> {{ session.get('username') }} (Settings)</a></li>
                     {% if session.get("is_admin") %}
                     <li><a class="ng-nav-link {{ 'active' if request.endpoint == 'admin_reports' else '' }}" href="/admin/reports"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Moderation</a></li>
                     {% endif %}
@@ -122,9 +126,12 @@
         </div>
         <div>
             {% if session.get("user_id") %}
-            <a class="ng-logout-btn w-100 justify-content-center" href="/logout" id="mobileLogoutLink" aria-label="Log out">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
-            </a>
+            <form action="/logout" method="post" class="w-100">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                <button type="submit" class="ng-logout-btn w-100 justify-content-center" id="mobileLogoutLink" aria-label="Log out">
+                    <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
+                </button>
+            </form>
             {% else %}
             <div class="d-grid gap-2">
                 <a class="btn btn-secondary" href="/login">Log in</a>
@@ -136,6 +143,12 @@
 
     <!-- Flash Messages -->
     <div class="container mt-3">
+        {% if session.get("user_id") and needs_recovery_codes and request.endpoint not in ['recovery_codes_view', 'profile_edit'] %}
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                <span><i class="fa-solid fa-key me-2" aria-hidden="true"></i><strong>Protect your account:</strong> You don't have any recovery codes yet.</span>
+                <a href="/profile/edit#security" class="btn btn-sm btn-primary">Generate your recovery codes</a>
+            </div>
+        {% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -225,116 +238,6 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}?v={{ ASSET_VERSION }}"></script>
-    <script>
-        (function() {
-            const btn = document.getElementById('mobileMenuBtn');
-            const closeBtn = document.getElementById('mobileDrawerCloseBtn');
-            const drawer = document.getElementById('mobileDrawer');
-            const backdrop = document.getElementById('mobileDrawerBackdrop');
-            if (!btn || !drawer || !backdrop) return;
-
-            function openDrawer() {
-                drawer.classList.add('open');
-                backdrop.classList.add('open');
-                btn.setAttribute('aria-expanded', 'true');
-            }
-            function closeDrawer() {
-                drawer.classList.remove('open');
-                backdrop.classList.remove('open');
-                btn.setAttribute('aria-expanded', 'false');
-            }
-
-            btn.addEventListener('click', openDrawer);
-            if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
-            backdrop.addEventListener('click', closeDrawer);
-            drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', closeDrawer));
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
-            });
-        })();
-    </script>
-
-    {% if session.get("user_id") and not session.get("has_location") %}
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const locModalEl = document.getElementById('locationPromptModal');
-            if (locModalEl) {
-                const modal = new bootstrap.Modal(locModalEl);
-                modal.show();
-
-                const grantBtn = document.getElementById('grantLocationBtn');
-                const manualSelect = document.getElementById('manualLocalitySelect');
-                const applyManualBtn = document.getElementById('applyManualLocBtn');
-
-                if (applyManualBtn && manualSelect) {
-                    applyManualBtn.addEventListener('click', async () => {
-                        const val = manualSelect.value;
-                        if (!val) { alert("Please select a locality from the list."); return; }
-                        const [latStr, lngStr, ...nameParts] = val.split(',');
-                        const name = nameParts.join(',');
-                        localStorage.setItem('neighborgrid_locality', name);
-                        localStorage.setItem('neighborgrid_coords', JSON.stringify({ lat: parseFloat(latStr), lng: parseFloat(lngStr) }));
-                        try {
-                            const resp = await fetch('/api/user/location', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ session.get("csrf_token") }}' },
-                                body: JSON.stringify({ latitude: parseFloat(latStr), longitude: parseFloat(lngStr), locality_name: name })
-                            });
-                            if (resp.ok) window.location.reload();
-                        } catch (err) { console.error(err); }
-                    });
-                }
-
-                if (grantBtn) {
-                    grantBtn.addEventListener('click', () => {
-                        if (!navigator.geolocation) { alert("Geolocation is not supported. Please pick a locality below."); return; }
-                        let locationHandled = false;
-                        grantBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Detecting...';
-                        grantBtn.disabled = true;
-
-                        const timeoutId = setTimeout(() => {
-                            if (!locationHandled) {
-                                locationHandled = true;
-                                grantBtn.innerHTML = 'Location timed out';
-                                grantBtn.disabled = false;
-                                alert("Location detection took too long. Please pick your Davangere locality from the dropdown below!");
-                            }
-                        }, 8000);
-
-                        navigator.geolocation.getCurrentPosition(
-                            async (pos) => {
-                                if (locationHandled) return;
-                                locationHandled = true;
-                                clearTimeout(timeoutId);
-                                const lat = pos.coords.latitude;
-                                const lng = pos.coords.longitude;
-                                try {
-                                    const resp = await fetch('/api/user/location', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ session.get("csrf_token") }}' },
-                                        body: JSON.stringify({ latitude: lat, longitude: lng, locality_name: "Davangere" })
-                                    });
-                                    if (resp.ok) window.location.reload();
-                                    else { grantBtn.disabled = false; grantBtn.textContent = 'Outside Davangere — pick below'; }
-                                } catch (e) { grantBtn.disabled = false; }
-                            },
-                            () => {
-                                if (!locationHandled) {
-                                    locationHandled = true;
-                                    clearTimeout(timeoutId);
-                                    grantBtn.textContent = 'Detect My Live GPS Location';
-                                    grantBtn.disabled = false;
-                                }
-                            },
-                            { enableHighAccuracy: true, timeout: 7500, maximumAge: 60000 }
-                        );
-                    });
-                }
-            }
-        });
-    </script>
-    {% endif %}
-
     {% block scripts %}{% endblock %}
 </body>
 </html>

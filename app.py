@@ -4,7 +4,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import Flask, flash, redirect, render_template, request, session, jsonify, abort
+from flask import Flask, flash, redirect, render_template, request, session, jsonify, abort, g
 from werkzeug.security import check_password_hash, generate_password_hash
 from init_db import init_db
 from extensions import db
@@ -14,7 +14,9 @@ from config import DEFAULT_CITY, DEFAULT_CENTER, SERVICE_BOUNDS, DAVANGERE_LOCAL
 from helpers import (
     apology, login_required, admin_required, check_commercial_content,
     check_private_address, is_safe_url, jitter_coordinate,
-    USERNAME_REGEX, EMAIL_REGEX, is_owner_or_admin
+    USERNAME_REGEX, EMAIL_REGEX, is_owner_or_admin,
+    normalize_email, normalize_phone, hmac_identifier,
+    generate_recovery_codes, validate_password_strength,
 )
 
 # Initialize rate limiting gracefully
@@ -47,13 +49,19 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 if IS_PRODUCTION:
     app.config["SESSION_COOKIE_SECURE"] = True
 
-# Rate limiting setup (uses REDIS_URL / RATELIMIT_STORAGE_URI when configured)
+# Rate limiting setup (uses RATELIMIT_STORAGE_URI / REDIS_URL when configured)
+_LIMITER_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI") or os.environ.get("REDIS_URL") or "memory://"
+if _LIMITER_STORAGE_URI == "memory://":
+    app.logger.warning(
+        "Rate limiter using in-memory storage (memory://); rate-limit counters will reset on restart. "
+        "Set RATELIMIT_STORAGE_URI or REDIS_URL in production."
+    )
 if HAS_LIMITER:
     limiter = Limiter(
         get_remote_address,
         app=app,
         default_limits=["300 per hour", "60 per minute"],
-        storage_uri=os.environ.get("RATELIMIT_STORAGE_URI") or os.environ.get("REDIS_URL") or "memory://"
+        storage_uri=_LIMITER_STORAGE_URI,
     )
 else:
     class DummyLimiter:
@@ -76,18 +84,20 @@ def _compute_asset_version():
 ASSET_VERSION = _compute_asset_version()
 
 # Ensure responses aren't cached for HTML, allow caching for versioned static assets,
-# and attach standard OWASP security headers.
-_CSP_POLICY = (
-    "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "
-    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
-    "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
-    "connect-src 'self' https://nominatim.openstreetmap.org; "
-    "frame-ancestors 'none'; "
-    "base-uri 'self'; "
-    "form-action 'self'"
-)
+# and attach standard OWASP security headers (strict CSP with per-request nonce, no unsafe-inline scripts).
+def _build_csp_policy(nonce):
+    return (
+        "default-src 'self'; "
+        f"script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net https://unpkg.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
+        "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
+        "connect-src 'self' https://nominatim.openstreetmap.org; "
+        "object-src 'none'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
 
 
 @app.after_request
@@ -101,7 +111,8 @@ def after_request(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+    nonce = getattr(g, "csp_nonce", "")
+    response.headers.setdefault("Content-Security-Policy", _build_csp_policy(nonce))
     if IS_PRODUCTION and request.is_secure:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
@@ -124,18 +135,22 @@ def haversine_km(lat1, lon1, lat2, lon2):
 # CSRF helper generator & stale-session guard
 @app.before_request
 def ensure_csrf_token_and_valid_session():
+    g.csp_nonce = secrets.token_urlsafe(16)
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(16)
 
     uid = session.get("user_id")
-    if uid and not request.path.startswith("/static/") and request.endpoint not in ("health", "healthz", "logout"):
-        rows = db.execute("SELECT id, is_banned FROM users WHERE id = ?", uid)
-        if not rows or rows[0].get("is_banned"):
+    if uid and not request.path.startswith("/static/") and request.endpoint not in ("health_bp.health", "health_bp.healthz", "logout"):
+        rows = db.execute("SELECT id, is_banned, session_version, must_change_password FROM users WHERE id = ?", uid)
+        if not rows or rows[0].get("is_banned") or (rows[0].get("session_version") or 1) != (session.get("session_version") or 1):
             session.clear()
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Session expired", "action": "stop_polling"}), 401
             flash("Your session expired. Please log in again.", "info")
             return redirect("/login")
+        if rows[0].get("must_change_password") and request.endpoint not in ("profile_edit", "recovery_codes_view") and not request.path.startswith("/api/"):
+            flash("An administrator reset your password. Please set a new password before continuing.", "warning")
+            return redirect("/profile/edit#change-password")
 
 
 def verify_csrf():
@@ -158,9 +173,13 @@ def inject_notifications():
         "DAVANGERE_LOCALITIES": DAVANGERE_LOCALITIES,
         "DEFAULT_CITY": DEFAULT_CITY,
         "ASSET_VERSION": ASSET_VERSION,
+        "csp_nonce": getattr(g, "csp_nonce", ""),
+        "needs_recovery_codes": False,
     }
     user_id = session.get("user_id")
     if not user_id:
+        rec_rows = db.execute("SELECT COUNT(id) AS count FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", user_id)
+        base_ctx["needs_recovery_codes"] = (rec_rows[0]["count"] == 0) if rec_rows else False
         return base_ctx
     try:
         # Pending incoming responses to user's posts
@@ -701,6 +720,101 @@ def api_thread_messages(post_id):
 
 
 # ==============================================================================
+# SECURITY HELPERS (LOCKOUT, IP LIMITS, BANNED IDENTIFIERS, RECOVERY CODES)
+# ==============================================================================
+def _parse_utc_ts(ts_val):
+    if not ts_val:
+        return None
+    if isinstance(ts_val, datetime):
+        return ts_val.replace(tzinfo=timezone.utc) if ts_val.tzinfo is None else ts_val
+    try:
+        return datetime.strptime(str(ts_val)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _client_ip():
+    fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return fwd or request.remote_addr or "unknown"
+
+
+def _check_ip_rate_limit(action, max_attempts=15, window_minutes=15):
+    ip = _client_ip()
+    rows = db.execute("SELECT attempts, window_start FROM ip_rate_limits WHERE ip_address = ? AND action = ?", ip, action)
+    if not rows:
+        return False
+    ws = _parse_utc_ts(rows[0]["window_start"])
+    if not ws or datetime.now(timezone.utc) - ws > timedelta(minutes=window_minutes):
+        return False
+    return (rows[0]["attempts"] or 0) >= max_attempts
+
+
+def _record_ip_failure(action, window_minutes=15):
+    ip = _client_ip()
+    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    rows = db.execute("SELECT id, attempts, window_start FROM ip_rate_limits WHERE ip_address = ? AND action = ?", ip, action)
+    if not rows:
+        db.execute(
+            "INSERT INTO ip_rate_limits (ip_address, action, attempts, window_start) VALUES (?, ?, 1, ?)",
+            ip, action, now_str,
+        )
+        return
+    ws = _parse_utc_ts(rows[0]["window_start"])
+    if not ws or datetime.now(timezone.utc) - ws > timedelta(minutes=window_minutes):
+        db.execute("UPDATE ip_rate_limits SET attempts = 1, window_start = ? WHERE id = ?", now_str, rows[0]["id"])
+    else:
+        db.execute("UPDATE ip_rate_limits SET attempts = attempts + 1 WHERE id = ?", rows[0]["id"])
+
+
+def _reset_ip_limit(action):
+    db.execute("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action = ?", _client_ip(), action)
+
+
+def _check_banned_or_duplicate_identifiers(email, phone, exclude_user_id=None):
+    norm_email = normalize_email(email)
+    norm_phone = normalize_phone(phone)
+    email_hash = hmac_identifier(norm_email, app.secret_key) if norm_email else ""
+    phone_hash = hmac_identifier(norm_phone, app.secret_key) if norm_phone else ""
+
+    if email_hash:
+        b = db.execute("SELECT id FROM banned_identifiers WHERE identifier_type = 'email' AND identifier_hash = ?", email_hash)
+        if b:
+            return "banned", "This account cannot be created. Contact support."
+    if phone_hash:
+        b = db.execute("SELECT id FROM banned_identifiers WHERE identifier_type = 'phone' AND identifier_hash = ?", phone_hash)
+        if b:
+            return "banned", "This account cannot be created. Contact support."
+
+    users = db.execute("SELECT id, email, phone FROM users")
+    for u in users:
+        if exclude_user_id and u["id"] == exclude_user_id:
+            continue
+        if norm_email and normalize_email(u.get("email")) == norm_email:
+            return "duplicate", "An account with this email or phone already exists."
+        if norm_phone and len(norm_phone) >= 10 and normalize_phone(u.get("phone")) == norm_phone:
+            return "duplicate", "An account with this email or phone already exists."
+    return None, None
+
+
+def _store_recovery_codes(user_id):
+    db.execute("DELETE FROM recovery_codes WHERE user_id = ?", user_id)
+    plain_codes = generate_recovery_codes(8)
+    for code in plain_codes:
+        db.execute(
+            "INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)",
+            user_id, generate_password_hash(code),
+        )
+    return plain_codes
+
+
+def _log_security_event(user_id, event, details=None):
+    try:
+        db.execute("INSERT INTO security_logs (user_id, event, details) VALUES (?, ?, ?)", user_id, event, details)
+    except Exception as exc:
+        app.logger.warning("Failed to write security log: %s", exc)
+
+
+# ==============================================================================
 # AUTHENTICATION
 # ==============================================================================
 @app.route("/register", methods=["GET", "POST"])
@@ -710,6 +824,8 @@ def register():
     if request.method == "POST":
         if not verify_csrf():
             return apology("Invalid security token", 400)
+        if _check_ip_rate_limit("register", max_attempts=10, window_minutes=60):
+            return render_template("429.html"), 429
 
         username = request.form.get("username", "").strip()
         email_raw = request.form.get("email", "").strip().lower()
@@ -732,25 +848,21 @@ def register():
         if email is not None and (not EMAIL_REGEX.match(email) or len(email) > 80):
             return apology("Please provide a valid email address", 400)
 
-        if len(password) < 8:
-            return apology("Password must be at least 8 characters long", 400)
+        ok_pw, pw_err = validate_password_strength(password)
+        if not ok_pw:
+            return apology(pw_err, 400)
 
         if password != confirmation:
             return apology("Passwords do not match", 400)
 
-        # Case-insensitive username uniqueness & optional email uniqueness
-        if email is not None:
-            existing = db.execute(
-                "SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)",
-                username, email
-            )
-        else:
-            existing = db.execute(
-                "SELECT id FROM users WHERE LOWER(username) = LOWER(?)",
-                username
-            )
+        existing = db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", username)
         if existing:
             return apology("Username or email already registered", 400)
+
+        err_kind, err_msg = _check_banned_or_duplicate_identifiers(email, phone)
+        if err_kind:
+            _record_ip_failure("register", window_minutes=60)
+            return apology(err_msg, 403 if err_kind == "banned" else 400)
 
         latitude = None
         longitude = None
@@ -765,15 +877,16 @@ def register():
         except ValueError:
             pass
 
-        # Hash with werkzeug.security (scrypt)
+        _record_ip_failure("register", window_minutes=60)
         pw_hash = generate_password_hash(password)
         user_id = db.execute(
-            """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, session_version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
             username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
         )
+        plain_codes = _store_recovery_codes(user_id)
+        _log_security_event(user_id, "account_registered")
 
-        # Log the user in immediately
         session.clear()
         session.permanent = True
         session["user_id"] = user_id
@@ -784,18 +897,112 @@ def register():
         session["user_lng"] = longitude
         session["has_location"] = bool(latitude and longitude)
         session["is_admin"] = 0
+        session["session_version"] = 1
+        session["pending_recovery_codes"] = plain_codes
         session["csrf_token"] = secrets.token_hex(16)
 
-        flash(f"Swagat hai! Welcome to NeighborGrid, {username}!", "success")
-        return redirect("/")
+        flash(f"Swagat hai! Welcome to NeighborGrid, {username}! Save your recovery codes below.", "success")
+        return redirect("/recovery-codes")
 
     return render_template("register.html")
+
+
+@app.route("/recovery-codes", methods=["GET", "POST"])
+@login_required
+def recovery_codes_view():
+    """Display one-time recovery codes after signup or regeneration."""
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+        if request.form.get("saved_confirmed") != "on":
+            flash("Please confirm you have saved your recovery codes before continuing.", "warning")
+            return redirect("/recovery-codes")
+        session.pop("pending_recovery_codes", None)
+        flash("Recovery codes saved! Keep them in a safe place.", "success")
+        return redirect("/")
+
+    codes = session.get("pending_recovery_codes")
+    if not codes:
+        return redirect("/")
+    return render_template("recovery_codes.html", codes=codes)
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+@limiter.limit("5 per hour")
+def forgot_password():
+    """Reset password using a single-use recovery code (no email required)."""
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+        if _check_ip_rate_limit("forgot_password", max_attempts=5, window_minutes=60):
+            return render_template("429.html"), 429
+
+        username = request.form.get("username", "").strip()
+        code_input = request.form.get("recovery_code", "").strip().upper()
+        password = request.form.get("password")
+        confirmation = request.form.get("confirmation")
+
+        if not username or not code_input or not password:
+            return apology("Please provide username, recovery code, and new password.", 400)
+        ok_pw, pw_err = validate_password_strength(password)
+        if not ok_pw:
+            return apology(pw_err, 400)
+        if password != confirmation:
+            return apology("Passwords do not match.", 400)
+
+        rows = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", username)
+        now_utc = datetime.now(timezone.utc)
+        if rows:
+            locked_until = _parse_utc_ts(rows[0].get("locked_until"))
+            if locked_until and locked_until > now_utc:
+                _record_ip_failure("forgot_password", window_minutes=60)
+                return apology("Invalid username or recovery code, or account temporarily locked.", 403)
+
+        matched_code = None
+        if rows and not rows[0].get("is_banned"):
+            unused = db.execute(
+                "SELECT id, code_hash FROM recovery_codes WHERE user_id = ? AND used_at IS NULL",
+                rows[0]["id"],
+            )
+            for rc in unused:
+                if check_password_hash(rc["code_hash"], code_input):
+                    matched_code = rc
+                    break
+
+        if not rows or not matched_code:
+            _record_ip_failure("forgot_password", window_minutes=60)
+            if rows:
+                new_fails = (rows[0].get("failed_login_count") or 0) + 1
+                if new_fails >= 5:
+                    lock_str = (now_utc + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+                    db.execute("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?", new_fails, lock_str, rows[0]["id"])
+                else:
+                    db.execute("UPDATE users SET failed_login_count = ? WHERE id = ?", new_fails, rows[0]["id"])
+            return apology("Invalid username or recovery code.", 403)
+
+        uid = rows[0]["id"]
+        db.execute("UPDATE recovery_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ?", matched_code["id"])
+        db.execute(
+            """UPDATE users
+               SET hash = ?, failed_login_count = 0, locked_until = NULL, must_change_password = 0,
+                   session_version = COALESCE(session_version, 1) + 1
+               WHERE id = ?""",
+            generate_password_hash(password), uid,
+        )
+        _reset_ip_limit("forgot_password")
+        _log_security_event(uid, "password_reset_recovery_code")
+        rem = db.execute("SELECT COUNT(id) AS cnt FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", uid)
+        rem_cnt = rem[0]["cnt"] if rem else 0
+        flash(f"Password reset successfully! You have {rem_cnt} unused recovery code(s) remaining.", "success")
+        return redirect("/login")
+
+    return render_template("forgot_password.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute")
 def login():
-    """Log user in with safe redirect to next URL. Blocks unverified & banned users."""
+    """Log user in with lockout protection and safe redirect."""
     next_url = request.args.get("next") or request.form.get("next")
     if not is_safe_url(next_url):
         next_url = "/"
@@ -803,6 +1010,8 @@ def login():
     if request.method == "POST":
         if not verify_csrf():
             return apology("Invalid security token", 400)
+        if _check_ip_rate_limit("login", max_attempts=15, window_minutes=15):
+            return render_template("429.html"), 429
 
         username = request.form.get("username", "").strip()
         password = request.form.get("password")
@@ -811,13 +1020,30 @@ def login():
             return apology("Must provide username and password", 400)
 
         rows = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", username)
+        now_utc = datetime.now(timezone.utc)
+        if rows:
+            locked_until = _parse_utc_ts(rows[0].get("locked_until"))
+            if locked_until and locked_until > now_utc:
+                _record_ip_failure("login", window_minutes=15)
+                return apology("Invalid username and/or password, or account temporarily locked. Please try again later.", 403)
 
         if len(rows) != 1 or not check_password_hash(rows[0]["hash"], password):
+            _record_ip_failure("login", window_minutes=15)
+            if rows:
+                new_fails = (rows[0].get("failed_login_count") or 0) + 1
+                if new_fails >= 5:
+                    lock_str = (now_utc + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+                    db.execute("UPDATE users SET failed_login_count = ?, locked_until = ? WHERE id = ?", new_fails, lock_str, rows[0]["id"])
+                else:
+                    db.execute("UPDATE users SET failed_login_count = ? WHERE id = ?", new_fails, rows[0]["id"])
             return apology("Invalid username and/or password", 403)
 
         user = rows[0]
         if user.get("is_banned"):
             return apology("Your account has been suspended for community guidelines violations.", 403)
+
+        db.execute("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?", user["id"])
+        _reset_ip_limit("login")
 
         # Regenerate session on login
         session.clear()
@@ -827,6 +1053,7 @@ def login():
         session["neighborhood"] = user["neighborhood"]
         session["user_loc_name"] = user["neighborhood"]
         session["is_admin"] = user["is_admin"]
+        session["session_version"] = user.get("session_version") or 1
         session["csrf_token"] = secrets.token_hex(16)
 
         if user.get("latitude") and user.get("longitude"):
@@ -842,9 +1069,11 @@ def login():
     return render_template("login.html", next=next_url)
 
 
-@app.route("/logout", methods=["POST", "GET"])
+@app.route("/logout", methods=["POST"])
 def logout():
-    """Log user out"""
+    """Log user out via CSRF-protected POST"""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
     session.clear()
     flash("You have been logged out.", "info")
     return redirect("/")
@@ -1065,6 +1294,22 @@ def post_detail(post_id):
             rated_rows = db.execute("SELECT id FROM ratings WHERE post_id = ? AND rater_id = ?", post_id, user_id)
             user_has_rated = bool(rated_rows)
 
+    repost_available = False
+    repost_reason = ""
+    repost_count = post.get("repost_count") or 0
+    if is_owner and post["status"] == "open" and not post.get("is_hidden"):
+        if repost_count >= 3:
+            repost_reason = "Maximum of 3 reposts reached."
+        else:
+            last_rep = _parse_utc_ts(post.get("last_reposted_at"))
+            if last_rep and datetime.now(timezone.utc) < last_rep + timedelta(hours=24):
+                rem_secs = int((last_rep + timedelta(hours=24) - datetime.now(timezone.utc)).total_seconds())
+                hrs, rem = divmod(rem_secs, 3600)
+                mins = max(1, rem // 60)
+                repost_reason = f"Available in {hrs}h {mins}m"
+            else:
+                repost_available = True
+
     return render_template(
         "post_detail.html",
         post=post,
@@ -1082,7 +1327,10 @@ def post_detail(post_id):
         can_chat=can_chat,
         messages=messages,
         ratings=ratings,
-        user_has_rated=user_has_rated
+        user_has_rated=user_has_rated,
+        repost_available=repost_available,
+        repost_reason=repost_reason,
+        repost_count=repost_count,
     )
 
 
@@ -1364,16 +1612,51 @@ def delete_post(post_id):
 
 @app.route("/post/<int:post_id>/repost", methods=["POST"])
 @login_required
+@limiter.limit("5 per hour", key_func=lambda: f"user:{session.get('user_id') or request.remote_addr}")
 def repost_post(post_id):
-    """Renew/repost an open post that had auto-expired (Owner only)"""
+    """Renew/repost an open, visible post (Owner only, 24h cooldown, max 3 reposts)."""
     if not verify_csrf():
         return apology("Invalid security token", 400)
 
-    rows = db.execute("SELECT * FROM posts WHERE id = ?", post_id)
-    if not rows or rows[0]["user_id"] != session["user_id"]:
+    user_rows = db.execute("SELECT is_banned FROM users WHERE id = ?", session["user_id"])
+    if not user_rows or user_rows[0].get("is_banned"):
         return apology("Unauthorized action", 403)
 
-    db.execute("UPDATE posts SET created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?", post_id)
+    rows = db.execute("SELECT * FROM posts WHERE id = ?", post_id)
+    if not rows:
+        return apology("Post not found", 404)
+    post = rows[0]
+    if post["user_id"] != session["user_id"]:
+        return apology("Unauthorized action", 403)
+
+    if post["status"] != "open" or post.get("is_hidden"):
+        flash("Only open, visible posts can be reposted.", "warning")
+        return apology("Only open, visible posts can be reposted.", 409)
+
+    repost_count = post.get("repost_count") or 0
+    if repost_count >= 3:
+        flash("This post has reached the maximum of 3 reposts.", "warning")
+        return apology("This post has reached the maximum of 3 reposts.", 409)
+
+    last_rep = _parse_utc_ts(post.get("last_reposted_at"))
+    if last_rep:
+        next_allowed = last_rep + timedelta(hours=24)
+        now_utc = datetime.now(timezone.utc)
+        if now_utc < next_allowed:
+            rem_secs = int((next_allowed - now_utc).total_seconds())
+            hrs, rem = divmod(rem_secs, 3600)
+            mins = max(1, rem // 60)
+            msg = f"Repost cooldown active. You can repost again in {hrs}h {mins}m."
+            flash(msg, "warning")
+            return apology(msg, 409)
+
+    db.execute(
+        """UPDATE posts
+           SET created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,
+               last_reposted_at = CURRENT_TIMESTAMP, repost_count = COALESCE(repost_count, 0) + 1
+           WHERE id = ?""",
+        post_id,
+    )
     flash("Post has been renewed and brought back to the top of the mohalla feed!", "success")
     return redirect(f"/post/{post_id}")
 
@@ -1507,6 +1790,205 @@ def dashboard():
         sent_responses=sent_responses,
         received_ratings=received_ratings
     )
+
+
+@app.route("/profile")
+@login_required
+def profile_self_redirect():
+    """Redirect /profile to the user's profile settings page."""
+    return redirect("/profile/edit")
+
+
+@app.route("/profile/edit", methods=["GET", "POST"])
+@login_required
+@limiter.limit("20 per hour", key_func=lambda: f"user:{session.get('user_id') or request.remote_addr}")
+def profile_edit():
+    """User profile & security settings page (owner only)."""
+    uid = session["user_id"]
+    rows = db.execute("SELECT * FROM users WHERE id = ?", uid)
+    if not rows:
+        session.clear()
+        return redirect("/login")
+    user = rows[0]
+
+    can_change_username = True
+    username_wait_days = 0
+    last_uname_change = _parse_utc_ts(user.get("username_changed_at"))
+    if last_uname_change:
+        next_uname_at = last_uname_change + timedelta(days=30)
+        now_utc = datetime.now(timezone.utc)
+        if now_utc < next_uname_at:
+            can_change_username = False
+            username_wait_days = max(1, (next_uname_at - now_utc).days + 1)
+
+    if request.method == "POST":
+        if not verify_csrf():
+            return apology("Invalid security token", 400)
+
+        new_username = request.form.get("username", "").strip()
+        new_email_raw = request.form.get("email", "").strip().lower()
+        new_email = new_email_raw if new_email_raw else None
+        new_phone = request.form.get("phone", "").strip()
+        new_neighborhood = request.form.get("neighborhood", "").strip()
+        current_password = request.form.get("current_password", "")
+
+        if not new_username or not new_neighborhood:
+            flash("Username and area/locality are required.", "danger")
+            return redirect("/profile/edit")
+        if not USERNAME_REGEX.match(new_username):
+            flash("Username must be 3-20 characters (letters, numbers, underscores only).", "danger")
+            return redirect("/profile/edit")
+        if new_email and (not EMAIL_REGEX.match(new_email) or len(new_email) > 80):
+            flash("Please provide a valid email address.", "danger")
+            return redirect("/profile/edit")
+
+        has_priv_addr, addr_term = check_private_address(new_neighborhood)
+        if has_priv_addr:
+            flash(f"Please enter a general neighbourhood or landmark, not a full home address ('{addr_term}').", "danger")
+            return redirect("/profile/edit")
+
+        username_changed = (new_username.lower() != (user["username"] or "").lower())
+        if username_changed:
+            if not can_change_username:
+                flash(f"Username can only be changed once every 30 days (available in {username_wait_days} day(s)).", "warning")
+                return redirect("/profile/edit")
+            dup_u = db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?", new_username, uid)
+            if dup_u:
+                flash("That username is already taken.", "danger")
+                return redirect("/profile/edit")
+
+        email_changed = (normalize_email(new_email) != normalize_email(user.get("email")))
+        phone_changed = (normalize_phone(new_phone) != normalize_phone(user.get("phone")))
+        if email_changed or phone_changed:
+            if not current_password or not check_password_hash(user["hash"], current_password):
+                flash("Current password is required to change your email or phone number.", "danger")
+                return redirect("/profile/edit")
+            err_kind, err_msg = _check_banned_or_duplicate_identifiers(new_email, new_phone, exclude_user_id=uid)
+            if err_kind:
+                flash(err_msg, "danger")
+                return redirect("/profile/edit")
+
+        if username_changed:
+            db.execute(
+                """UPDATE users
+                   SET username = ?, email = ?, phone = ?, neighborhood = ?, username_changed_at = CURRENT_TIMESTAMP
+                   WHERE id = ?""",
+                new_username, new_email, new_phone, new_neighborhood, uid,
+            )
+            session["username"] = new_username
+        else:
+            db.execute(
+                "UPDATE users SET username = ?, email = ?, phone = ?, neighborhood = ? WHERE id = ?",
+                new_username, new_email, new_phone, new_neighborhood, uid,
+            )
+            session["username"] = new_username
+
+        session["neighborhood"] = new_neighborhood
+        session["user_loc_name"] = new_neighborhood
+
+        if email_changed:
+            _log_security_event(uid, "email_changed")
+        if phone_changed:
+            _log_security_event(uid, "phone_changed")
+        if username_changed:
+            _log_security_event(uid, "username_changed")
+
+        flash("Profile details updated successfully.", "success")
+        return redirect("/profile/edit")
+
+    rec_rows = db.execute("SELECT COUNT(id) AS cnt FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", uid)
+    remaining_codes = rec_rows[0]["cnt"] if rec_rows else 0
+
+    req_rows = db.execute("SELECT COUNT(id) AS cnt FROM posts WHERE user_id = ? AND post_type = 'request'", uid)
+    off_rows = db.execute("SELECT COUNT(id) AS cnt FROM posts WHERE user_id = ? AND post_type = 'offer'", uid)
+    comp_rows = db.execute(
+        """SELECT COUNT(DISTINCT p.id) AS cnt
+           FROM posts p LEFT JOIN matches m ON m.post_id = p.id AND m.status = 'accepted'
+           WHERE p.status = 'completed' AND (p.user_id = ? OR m.responder_id = ?)""",
+        uid, uid,
+    )
+    rat_rows = db.execute("SELECT AVG(score) AS avg_score, COUNT(id) AS cnt FROM ratings WHERE recipient_id = ?", uid)
+    sec_logs = db.execute("SELECT event, created_at FROM security_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 5", uid)
+
+    return render_template(
+        "profile_edit.html",
+        user=user,
+        can_change_username=can_change_username,
+        username_wait_days=username_wait_days,
+        remaining_codes=remaining_codes,
+        requests_count=req_rows[0]["cnt"] if req_rows else 0,
+        offers_count=off_rows[0]["cnt"] if off_rows else 0,
+        completed_count=comp_rows[0]["cnt"] if comp_rows else 0,
+        avg_rating=round(rat_rows[0]["avg_score"], 1) if rat_rows and rat_rows[0]["avg_score"] else None,
+        rating_count=rat_rows[0]["cnt"] if rat_rows else 0,
+        security_logs=sec_logs,
+    )
+
+
+@app.route("/profile/password", methods=["POST"])
+@login_required
+@limiter.limit("10 per hour", key_func=lambda: f"user:{session.get('user_id') or request.remote_addr}")
+def profile_change_password():
+    """Change user password, invalidate other sessions, and keep current session active."""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
+
+    uid = session["user_id"]
+    rows = db.execute("SELECT hash, session_version FROM users WHERE id = ?", uid)
+    if not rows:
+        return redirect("/login")
+
+    current_pw = request.form.get("current_password", "")
+    new_pw = request.form.get("new_password", "")
+    confirm_pw = request.form.get("confirmation", "")
+
+    if not current_pw or not check_password_hash(rows[0]["hash"], current_pw):
+        flash("Current password is incorrect.", "danger")
+        return redirect("/profile/edit#change-password")
+
+    ok_pw, pw_err = validate_password_strength(new_pw)
+    if not ok_pw:
+        flash(pw_err, "danger")
+        return redirect("/profile/edit#change-password")
+
+    if new_pw != confirm_pw:
+        flash("New passwords do not match.", "danger")
+        return redirect("/profile/edit#change-password")
+
+    new_ver = (rows[0].get("session_version") or 1) + 1
+    db.execute(
+        "UPDATE users SET hash = ?, must_change_password = 0, session_version = ? WHERE id = ?",
+        generate_password_hash(new_pw), new_ver, uid,
+    )
+    session["session_version"] = new_ver
+    _log_security_event(uid, "password_changed")
+    flash("Password updated. All other active sessions have been signed out.", "success")
+    return redirect("/profile/edit")
+
+
+@app.route("/profile/recovery-codes", methods=["POST"])
+@login_required
+@limiter.limit("5 per hour", key_func=lambda: f"user:{session.get('user_id') or request.remote_addr}")
+def profile_regenerate_codes():
+    """Regenerate 8 single-use recovery codes (requires current password)."""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
+
+    uid = session["user_id"]
+    rows = db.execute("SELECT hash FROM users WHERE id = ?", uid)
+    if not rows:
+        return redirect("/login")
+
+    current_pw = request.form.get("current_password", "")
+    if not current_pw or not check_password_hash(rows[0]["hash"], current_pw):
+        flash("Current password is required to regenerate recovery codes.", "danger")
+        return redirect("/profile/edit#security")
+
+    plain_codes = _store_recovery_codes(uid)
+    session["pending_recovery_codes"] = plain_codes
+    _log_security_event(uid, "recovery_codes_regenerated")
+    flash("New recovery codes generated! Old codes have been invalidated.", "success")
+    return redirect("/recovery-codes")
 
 
 @app.route("/profile/<username>")
@@ -1693,14 +2175,67 @@ def admin_delete_post(post_id):
 @app.route("/admin/user/<int:user_id>/ban", methods=["POST"])
 @admin_required
 def admin_ban_user(user_id):
-    """Admin ban a user for guideline violations"""
+    """Admin ban a user and store HMAC hashes of their email/phone in banned_identifiers."""
     if not verify_csrf():
         return apology("Invalid security token", 400)
 
-    db.execute("UPDATE users SET is_banned = 1 WHERE id = ?", user_id)
+    user_rows = db.execute("SELECT id, email, phone FROM users WHERE id = ?", user_id)
+    if user_rows:
+        u = user_rows[0]
+        norm_em = normalize_email(u.get("email"))
+        norm_ph = normalize_phone(u.get("phone"))
+        if norm_em:
+            em_hash = hmac_identifier(norm_em, app.secret_key)
+            if not db.execute("SELECT id FROM banned_identifiers WHERE identifier_type = 'email' AND identifier_hash = ?", em_hash):
+                db.execute("INSERT INTO banned_identifiers (user_id, identifier_type, identifier_hash) VALUES (?, 'email', ?)", user_id, em_hash)
+        if norm_ph and len(norm_ph) >= 10:
+            ph_hash = hmac_identifier(norm_ph, app.secret_key)
+            if not db.execute("SELECT id FROM banned_identifiers WHERE identifier_type = 'phone' AND identifier_hash = ?", ph_hash):
+                db.execute("INSERT INTO banned_identifiers (user_id, identifier_type, identifier_hash) VALUES (?, 'phone', ?)", user_id, ph_hash)
+
+    db.execute("UPDATE users SET is_banned = 1, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?", user_id)
     db.execute("UPDATE posts SET is_hidden = 1 WHERE user_id = ?", user_id)
     _log_admin_action("ban_user", "user", user_id)
     flash(f"User #{user_id} has been suspended and their posts hidden.", "warning")
+    return redirect("/admin/reports")
+
+
+@app.route("/admin/user/<int:user_id>/unban", methods=["POST"])
+@admin_required
+def admin_unban_user(user_id):
+    """Admin unban a user and remove their banned identifier hashes."""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
+
+    db.execute("UPDATE users SET is_banned = 0 WHERE id = ?", user_id)
+    db.execute("DELETE FROM banned_identifiers WHERE user_id = ?", user_id)
+    _log_admin_action("unban_user", "user", user_id)
+    flash(f"User #{user_id} has been unbanned.", "success")
+    return redirect("/admin/reports")
+
+
+@app.route("/admin/user/<int:user_id>/reset-password", methods=["POST"])
+@admin_required
+def admin_reset_user_password(user_id):
+    """Admin-assisted fallback password reset with forced password change at next login."""
+    if not verify_csrf():
+        return apology("Invalid security token", 400)
+
+    rows = db.execute("SELECT id, username FROM users WHERE id = ?", user_id)
+    if not rows:
+        return apology("User not found", 404)
+
+    temp_pw = secrets.token_urlsafe(9) + "A1"
+    db.execute(
+        """UPDATE users
+           SET hash = ?, must_change_password = 1, failed_login_count = 0, locked_until = NULL,
+               session_version = COALESCE(session_version, 1) + 1
+           WHERE id = ?""",
+        generate_password_hash(temp_pw), user_id,
+    )
+    _log_admin_action("admin_reset_password", "user", user_id)
+    _log_security_event(user_id, "admin_password_reset", f"by admin_id={session['user_id']}")
+    flash(f"Temporary password for {rows[0]['username']}: {temp_pw} (user must change it on next login).", "info")
     return redirect("/admin/reports")
 
 
@@ -1715,6 +2250,11 @@ def forbidden(e):
 @app.errorhandler(404)
 def not_found_error(error):
     return render_template("404.html"), 404
+
+@app.errorhandler(429)
+def too_many_requests(e):
+    return render_template("429.html"), 429
+
 
 @app.errorhandler(500)
 def internal_error(error):

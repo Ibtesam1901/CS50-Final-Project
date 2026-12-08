@@ -131,7 +131,7 @@
                            target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm fw-semibold">
                             <i class="fa-brands fa-whatsapp me-1"></i> Share on WhatsApp
                         </a>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="navigator.clipboard.writeText(window.location.href); alert('Post link copied to clipboard!');">
+                        <button type="button" id="copyPostLinkBtn" class="btn btn-outline-secondary btn-sm">
                             <i class="fa-solid fa-link me-1"></i> Copy Link
                         </button>
                     </div>
@@ -218,32 +218,40 @@
                         <a href="/post/{{ post.id }}/edit" class="btn btn-outline-primary btn-sm">
                             <i class="fa-solid fa-pen-to-square me-1"></i> Edit Post
                         </a>
-                        <form action="/post/{{ post.id }}/cancel" method="post" onsubmit="return confirm('Are you sure you want to cancel this post?');" class="d-inline">
+                        {% if not post.is_hidden %}
+                        <form action="/post/{{ post.id }}/repost" method="post" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                            <button type="submit" class="btn btn-outline-primary btn-sm" {% if not repost_available %}disabled title="{{ repost_reason }}"{% endif %}>
+                                <i class="fa-solid fa-rotate-right me-1"></i> Repost ({{ repost_count }}/3){% if repost_reason %} &middot; {{ repost_reason }}{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                        <form action="/post/{{ post.id }}/cancel" method="post" data-confirm="Are you sure you want to cancel this post?" class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-warning btn-sm">
                                 <i class="fa-solid fa-ban me-1"></i> Cancel Post
                             </button>
                         </form>
-                        <form action="/post/{{ post.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this post? This cannot be undone.');" class="d-inline">
+                        <form action="/post/{{ post.id }}/delete" method="post" data-confirm="Permanently delete this post? This cannot be undone." class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="fa-solid fa-trash me-1"></i> Delete Post
                             </button>
                         </form>
                         {% elif post.status == 'in_progress' %}
-                        <form action="/post/{{ post.id }}/complete" method="post" onsubmit="return confirm('Mark this neighbor collaboration as completed?');" class="d-inline">
+                        <form action="/post/{{ post.id }}/complete" method="post" data-confirm="Mark this neighbor collaboration as completed?" class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-success btn-sm">
                                 <i class="fa-solid fa-circle-check me-1"></i> Mark as Completed
                             </button>
                         </form>
-                        <form action="/post/{{ post.id }}/cancel" method="post" onsubmit="return confirm('Cancel this in-progress post?');" class="d-inline">
+                        <form action="/post/{{ post.id }}/cancel" method="post" data-confirm="Cancel this in-progress post?" class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-warning btn-sm">
                                 <i class="fa-solid fa-ban me-1"></i> Cancel
                             </button>
                         </form>
-                        <form action="/post/{{ post.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this post?');" class="d-inline">
+                        <form action="/post/{{ post.id }}/delete" method="post" data-confirm="Permanently delete this post?" class="d-inline">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="fa-solid fa-trash me-1"></i> Delete
@@ -251,7 +259,7 @@
                         </form>
                         {% elif post.status == 'completed' %}
                         <span class="text-success fw-semibold"><i class="fa-solid fa-check-double me-1"></i> This task was completed successfully on {{ post.completed_at }}.</span>
-                        <form action="/post/{{ post.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this completed post?');" class="d-inline ms-2">
+                        <form action="/post/{{ post.id }}/delete" method="post" data-confirm="Permanently delete this completed post?" class="d-inline ms-2">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="fa-solid fa-trash me-1"></i> Delete
@@ -259,7 +267,7 @@
                         </form>
                         {% else %}
                         <span class="text-muted"><i class="fa-solid fa-circle-xmark me-1"></i> This post was cancelled.</span>
-                        <form action="/post/{{ post.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this cancelled post?');" class="d-inline ms-2">
+                        <form action="/post/{{ post.id }}/delete" method="post" data-confirm="Permanently delete this cancelled post?" class="d-inline ms-2">
                             <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                             <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="fa-solid fa-trash me-1"></i> Delete
@@ -466,13 +474,13 @@
 
                             {% if post.status == 'open' and r.status == 'pending' %}
                             <div class="d-flex gap-2">
-                                <form action="/match/{{ r.id }}/accept" method="post" onsubmit="return confirm('Accept this neighbor? This will share contact details and unlock in-app chat.');">
+                                <form action="/match/{{ r.id }}/accept" method="post" data-confirm="Accept this neighbor? This will share contact details and unlock in-app chat.">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-success btn-sm fw-semibold">
                                         <i class="fa-solid fa-check me-1"></i> Accept
                                     </button>
                                 </form>
-                                <form action="/match/{{ r.id }}/decline" method="post" onsubmit="return confirm('Decline this offer?');">
+                                <form action="/match/{{ r.id }}/decline" method="post" data-confirm="Decline this offer?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-outline-secondary btn-sm">
                                         <i class="fa-solid fa-xmark me-1"></i> Decline
@@ -497,236 +505,17 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-    // Auto-scroll chat box to bottom
-    const chatBox = document.getElementById('chatMessages');
-    function scrollToBottom() {
-        if (chatBox) {
-            chatBox.scrollTop = chatBox.scrollHeight;
-        }
-    }
-    scrollToBottom();
-
-    // Part A2: Live Chat Polling (every 3 seconds when visible, 15 seconds when hidden)
-    {% if can_chat %}
-    const postId = {{ post.id }};
-    const currentUserId = {{ session.get('user_id') }};
-    const chatForm = document.getElementById('chatForm');
-    const chatInput = document.getElementById('chatInput');
-    const chatSendBtn = document.getElementById('chatSendBtn');
-    const chatSendError = document.getElementById('chatSendError');
-    const chatRetryBtn = document.getElementById('chatRetryBtn');
-    const csrfToken = document.getElementById('chatCsrfToken') ? document.getElementById('chatCsrfToken').value : '';
-
-    let lastMessageId = 0;
-    // Find highest initial message ID rendered in HTML
-    document.querySelectorAll('#chatMessages [data-message-id]').forEach(el => {
-        const mid = parseInt(el.getAttribute('data-message-id'), 10);
-        if (mid > lastMessageId) lastMessageId = mid;
-    });
-
-    let lastSentText = '';
-    let isPolling = false;
-
-    async function pollChatMessages() {
-        if (isPolling) return;
-        isPolling = true;
-        try {
-            const res = await fetch(`/api/threads/${postId}/messages?after=${lastMessageId}`, { credentials: 'same-origin' });
-            if (res.status === 401) return; // User logged out
-            if (res.ok) {
-                const data = await res.json();
-                if (data.status === 'ok') {
-                    // Check if post status changed to completed/cancelled
-                    if (data.post_status && data.post_status !== '{{ post.status }}') {
-                        // Reload if lifecycle transition occurred to render rating forms
-                        window.location.reload();
-                        return;
-                    }
-
-                    // Append new messages
-                    if (data.messages && data.messages.length > 0) {
-                        const noMsg = document.getElementById('noMessagesPlaceholder');
-                        if (noMsg) noMsg.remove();
-
-                        // Check if user is scrolled near bottom
-                        const isAtBottom = chatBox ? (chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 80) : true;
-
-                        data.messages.forEach(m => {
-                            if (m.id > lastMessageId) lastMessageId = m.id;
-                            if (document.querySelector(`[data-message-id="${m.id}"]`)) return;
-
-                            const isMe = (m.sender_id === currentUserId);
-                            const lastMsgEl = chatBox.lastElementChild;
-                            const prevSender = lastMsgEl ? parseInt(lastMsgEl.getAttribute('data-sender-id') || '0', 10) : 0;
-                            const sameSender = (prevSender === m.sender_id);
-
-                            const msgDiv = document.createElement('div');
-                            msgDiv.className = `${sameSender ? 'mt-1' : 'mt-3'} d-flex flex-column ${isMe ? 'align-items-end' : 'align-items-start'}`;
-                            msgDiv.setAttribute('data-message-id', m.id);
-                            msgDiv.setAttribute('data-sender-id', m.sender_id);
-
-                            const timeStr = (window.formatLocalTime && m.created_at)
-                                ? window.formatLocalTime(m.created_at)
-                                : (m.created_at ? m.created_at.substring(11, 16) : '');
-                            const seenHtml = isMe ? `<span class="seen-status">${m.is_read ? '· Seen' : '· Sent'}</span>` : '';
-                            const senderLabel = (!isMe && !sameSender) ? `<div class="small fw-semibold text-muted mb-1">${escapeHtml(m.sender_username)}</div>` : '';
-
-                            msgDiv.innerHTML = `
-                                ${senderLabel}
-                                <div class="px-3 py-2 ${isMe ? 'chat-bubble-sent' : 'chat-bubble-received'}">${escapeHtml(m.content)}</div>
-                                <div class="d-flex align-items-center gap-1 text-muted mt-1" style="font-size: 11px;">
-                                    <time class="local-time" datetime="${m.created_at}Z" title="${m.created_at} UTC">${timeStr}</time>
-                                    ${seenHtml}
-                                </div>
-                            `;
-                            chatBox.appendChild(msgDiv);
-                        });
-
-                        if (isAtBottom) {
-                            scrollToBottom();
-                        }
-                    }
-
-                    // Update seen marker on sent messages if last_read_id updated
-                    if (data.last_read_id) {
-                        document.querySelectorAll('#chatMessages .seen-status').forEach(el => {
-                            el.textContent = '· Seen';
-                        });
-                    }
-                }
-            }
-        } catch (err) {
-            console.warn('Chat poll error:', err);
-        } finally {
-            isPolling = false;
-        }
-    }
-
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
-    }
-
-    // Interval management with Page Visibility API
-    let chatInterval = setInterval(pollChatMessages, 3000);
-    document.addEventListener('visibilitychange', () => {
-        clearInterval(chatInterval);
-        if (!document.hidden) {
-            pollChatMessages();
-            chatInterval = setInterval(pollChatMessages, 3000);
-        } else {
-            chatInterval = setInterval(pollChatMessages, 15000);
-        }
-    });
-
-    // Chat submit with optimistic instant response and idempotency
-    if (chatForm) {
-        chatForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const text = chatInput.value.trim();
-            if (!text) return;
-
-            lastSentText = text;
-            chatSendBtn.disabled = true;
-            if (chatSendError) chatSendError.classList.add('d-none');
-
-            // Generate client idempotency key
-            const idempotencyKey = 'msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
-
-            try {
-                const res = await fetch(`/post/${postId}/messages`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': csrfToken,
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({
-                        content: text,
-                        idempotency_key: idempotencyKey,
-                        csrf_token: csrfToken
-                    })
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    chatInput.value = '';
-                    if (data.id && data.id > lastMessageId) {
-                        lastMessageId = data.id;
-                    }
-                    pollChatMessages();
-                } else {
-                    if (chatSendError) chatSendError.classList.remove('d-none');
-                }
-            } catch (err) {
-                if (chatSendError) chatSendError.classList.remove('d-none');
-            } finally {
-                chatSendBtn.disabled = !chatInput.value.trim();
-            }
-        });
-
-        // Enable/disable Send button based on input & support Enter to send / Shift+Enter for newline
-        chatInput.addEventListener('input', () => {
-            chatSendBtn.disabled = !chatInput.value.trim();
-        });
-        chatInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                if (chatInput.value.trim() && !chatSendBtn.disabled) {
-                    chatForm.dispatchEvent(new Event('submit', { cancelable: true }));
-                }
-            }
-        });
-    }
-
-    if (chatRetryBtn) {
-        chatRetryBtn.addEventListener('click', () => {
-            if (chatInput && lastSentText) {
-                chatInput.value = lastSentText;
-                if (chatForm) chatForm.dispatchEvent(new Event('submit'));
-            }
-        });
-    }
-    {% endif %}
-
-    // Embed small Leaflet Map if coordinates available
-    {% if post_display_lat is not none and post_display_lng is not none %}
-    document.addEventListener("DOMContentLoaded", function() {
-        const mapEl = document.getElementById('postMap');
-        if (!mapEl || typeof L === 'undefined') return;
-        const pLat = {{ post_display_lat }};
-        const pLng = {{ post_display_lng }};
-        const pMap = L.map('postMap', {
-            zoomControl: true,
-            scrollWheelZoom: false
-        }).setView([pLat, pLng], 14);
-
-        const pTiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 18,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        });
-        pTiles.on('tileerror', () => {
-            const errEl = document.getElementById('postMapError');
-            if (errEl) errEl.classList.remove('d-none');
-        });
-        pTiles.addTo(pMap);
-
-        // Add approximate area circle (150m radius) to visually reinforce privacy
-        const css = getComputedStyle(document.documentElement);
-        L.circle([pLat, pLng], {
-            color: css.getPropertyValue('--redwood-700').trim() || '#7A3F30',
-            fillColor: css.getPropertyValue('--fawn').trim() || '#DFA477',
-            fillOpacity: 0.25,
-            radius: 150
-        }).addTo(pMap);
-
-        // Marker pin
-        L.marker([pLat, pLng]).addTo(pMap)
-            .bindPopup("<strong>{{ post.title|replace('"', '\\"') }}</strong><br><small class='text-muted'>Approx. location in {{ post.neighborhood }}</small>")
-            .openPopup();
-    });
-    {% endif %}
+<script type="application/json" id="postDetailConfig">
+{{ {
+    "canChat": can_chat|default(false),
+    "postId": post.id,
+    "currentUserId": session.get('user_id'),
+    "postStatus": post.status,
+    "postLat": post_display_lat if post_display_lat is not none else None,
+    "postLng": post_display_lng if post_display_lng is not none else None,
+    "postTitle": post.title,
+    "postNeighborhood": post.neighborhood
+}|tojson }}
 </script>
+<script src="{{ url_for('static', filename='js/post_detail.js') }}?v={{ ASSET_VERSION }}"></script>
 {% endblock %}

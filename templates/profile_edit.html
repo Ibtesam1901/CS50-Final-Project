@@ -1,0 +1,174 @@
+{% extends "layout.html" %}
+
+{% block title %}Profile &amp; Security{% endblock %}
+
+{% block main %}
+<div class="row g-4 pb-5">
+    <!-- Left Column: Avatar + Activity Summary -->
+    <div class="col-lg-4">
+        <div class="card p-4 text-center mb-4">
+            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle fw-bold fs-2 bg-primary text-white" style="width: 76px; height: 76px;" aria-hidden="true">
+                {{ user.username[:2]|upper }}
+            </div>
+            <h1 class="h4 mb-1">{{ user.username }}</h1>
+            <p class="small text-muted mb-2">{{ user.neighborhood }}</p>
+            <p class="small mb-3"><span class="badge bg-secondary">Member since {{ user.created_at[:10] if user.created_at else 'Recently' }}</span></p>
+            <a href="/profile/{{ user.username }}" class="btn btn-outline-primary btn-sm w-100">View public profile</a>
+        </div>
+
+        <div class="card p-4">
+            <h2 class="h5 mb-3">Activity Summary</h2>
+            <div class="row g-2 text-center">
+                <div class="col-6">
+                    <div class="p-3 border rounded-2">
+                        <div class="fs-4 fw-bold">{{ requests_count }}</div>
+                        <div class="small text-muted">Requests posted</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 border rounded-2">
+                        <div class="fs-4 fw-bold">{{ offers_count }}</div>
+                        <div class="small text-muted">Offers posted</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 border rounded-2">
+                        <div class="fs-4 fw-bold">{{ completed_count }}</div>
+                        <div class="small text-muted">Completed</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 border rounded-2">
+                        <div class="fs-4 fw-bold">{{ avg_rating if avg_rating is not none else '—' }}</div>
+                        <div class="small text-muted">Rating ({{ rating_count }})</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Account Details, Password, Security -->
+    <div class="col-lg-8">
+        <!-- Account Details Card -->
+        <div class="card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h5 mb-0">Account Details</h2>
+                <span class="small text-muted"><i class="fa-solid fa-eye-slash me-1" aria-hidden="true"></i> Only your username is visible to other neighbours.</span>
+            </div>
+
+            <form id="accountDetailsForm" action="/profile/edit" method="post" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+
+                <div class="mb-3">
+                    <label for="editUsername" class="form-label fw-semibold">Username</label>
+                    <input class="form-control" id="editUsername" name="username" type="text" value="{{ user.username }}" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" {% if not can_change_username %}readonly{% endif %} required aria-describedby="usernameHelp">
+                    <div id="usernameHelp" class="form-text">
+                        {% if can_change_username %}
+                            3–20 characters (letters, numbers, underscores). Can be changed once every 30 days.
+                        {% else %}
+                            Username was changed recently. Next change available in {{ username_wait_days }} day(s).
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="editEmail" class="form-label fw-semibold">Email (private)</label>
+                        <input class="form-control" id="editEmail" name="email" type="email" value="{{ user.email or '' }}" maxlength="80">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="editPhone" class="form-label fw-semibold">Phone (private)</label>
+                        <input class="form-control" id="editPhone" name="phone" type="tel" value="{{ user.phone or '' }}" maxlength="20">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="editNeighborhood" class="form-label fw-semibold">Area / Locality</label>
+                    <input class="form-control" id="editNeighborhood" name="neighborhood" type="text" value="{{ user.neighborhood }}" required aria-describedby="localityHint">
+                    <div id="localityHint" class="form-text">Enter a neighbourhood or landmark (e.g., Vidyanagar, Davangere). Do not enter your full home address.</div>
+                </div>
+
+                <div class="mb-3 d-none" id="sensitiveConfirmWrap">
+                    <label for="accountCurrentPassword" class="form-label fw-semibold">Current password (required to change email or phone)</label>
+                    <input class="form-control" id="accountCurrentPassword" name="current_password" type="password" autocomplete="current-password">
+                </div>
+
+                <div id="accountInlineError" class="alert alert-danger d-none" role="alert" aria-live="polite"></div>
+
+                <div class="d-flex flex-wrap gap-2 mt-4" id="accountSaveBar">
+                    <button type="submit" id="saveAccountBtn" class="btn btn-primary" disabled>Save changes</button>
+                    <button type="button" id="discardAccountBtn" class="btn btn-outline-secondary" disabled>Discard changes</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Change Password Card -->
+        <div class="card p-4 mb-4" id="change-password">
+            <h2 class="h5 mb-3">Change Password</h2>
+            <form id="changePasswordForm" action="/profile/password" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+
+                <div class="mb-3">
+                    <label for="pwCurrent" class="form-label fw-semibold">Current password</label>
+                    <input class="form-control" id="pwCurrent" name="current_password" type="password" required autocomplete="current-password">
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="pwNew" class="form-label fw-semibold">New password</label>
+                        <input class="form-control" id="pwNew" name="new_password" type="password" minlength="8" required>
+                        <div class="form-text">8+ characters with at least 1 letter and 1 number.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pwConfirm" class="form-label fw-semibold">Confirm new password</label>
+                        <input class="form-control" id="pwConfirm" name="confirmation" type="password" minlength="8" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Update password</button>
+            </form>
+        </div>
+
+        <!-- Security & Recovery Codes Card -->
+        <div class="card p-4" id="security">
+            <h2 class="h5 mb-2">Security &amp; Recovery</h2>
+            <p class="small text-muted mb-3">
+                Unused recovery codes remaining: <strong>{{ remaining_codes }}</strong>
+            </p>
+
+            <form action="/profile/recovery-codes" method="post" class="mb-4 pb-4 border-bottom">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-7">
+                        <label for="regenPassword" class="form-label small fw-semibold">Current password to regenerate codes</label>
+                        <input class="form-control" id="regenPassword" name="current_password" type="password" required autocomplete="current-password">
+                    </div>
+                    <div class="col-sm-5">
+                        <button type="submit" class="btn btn-outline-primary w-100">Regenerate codes</button>
+                    </div>
+                </div>
+            </form>
+
+            {% if security_logs %}
+            <div class="mb-4">
+                <h3 class="h6 mb-2">Recent security activity</h3>
+                <ul class="list-unstyled small text-muted mb-0">
+                    {% for log in security_logs %}
+                    <li class="mb-1"><i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i> {{ log.event }} &middot; {{ log.created_at }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <form action="/logout" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                <button type="submit" class="ng-logout-btn">
+                    <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/profile_edit.js') }}?v={{ ASSET_VERSION }}"></script>
+{% endblock %}

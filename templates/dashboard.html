@@ -57,11 +57,11 @@
                         <td class="text-end pe-4">
                             {% if r.post_status == 'open' and r.status == 'pending' %}
                             <div class="d-inline-flex gap-1">
-                                <form action="/match/{{ r.id }}/accept" method="post" onsubmit="return confirm('Accept this neighbor? Contact info will be shared.');">
+                                <form action="/match/{{ r.id }}/accept" method="post" data-confirm="Accept this neighbor? Contact info will be shared.">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button class="btn btn-sm btn-success" type="submit"><i class="fa-solid fa-check"></i> Accept</button>
                                 </form>
-                                <form action="/match/{{ r.id }}/decline" method="post" onsubmit="return confirm('Decline this response?');">
+                                <form action="/match/{{ r.id }}/decline" method="post" data-confirm="Decline this response?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="fa-solid fa-xmark"></i></button>
                                 </form>
@@ -135,39 +135,39 @@
                             <a href="/post/{{ p.id }}/edit" class="btn btn-sm btn-outline-primary" title="Edit">
                                 <i class="fa-solid fa-pen"></i>
                             </a>
-                            <form action="/post/{{ p.id }}/cancel" method="post" onsubmit="return confirm('Cancel this post?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/cancel" method="post" data-confirm="Cancel this post?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Cancel">
                                     <i class="fa-solid fa-ban"></i>
                                 </button>
                             </form>
-                            <form action="/post/{{ p.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this post?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/delete" method="post" data-confirm="Permanently delete this post?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </form>
                             {% elif p.status == 'in_progress' %}
-                            <form action="/post/{{ p.id }}/complete" method="post" onsubmit="return confirm('Mark as completed?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/complete" method="post" data-confirm="Mark as completed?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-success" title="Mark Complete">
                                     <i class="fa-solid fa-check"></i>
                                 </button>
                             </form>
-                            <form action="/post/{{ p.id }}/cancel" method="post" onsubmit="return confirm('Cancel this post?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/cancel" method="post" data-confirm="Cancel this post?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-outline-warning" title="Cancel">
                                     <i class="fa-solid fa-ban"></i>
                                 </button>
                             </form>
-                            <form action="/post/{{ p.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this post?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/delete" method="post" data-confirm="Permanently delete this post?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </form>
                             {% else %}
-                            <form action="/post/{{ p.id }}/delete" method="post" onsubmit="return confirm('Permanently delete this post?');" class="d-inline">
+                            <form action="/post/{{ p.id }}/delete" method="post" data-confirm="Permanently delete this post?" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
                                     <i class="fa-solid fa-trash"></i>

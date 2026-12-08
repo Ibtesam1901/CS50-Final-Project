@@ -177,10 +177,10 @@ def test_register_then_login_immediately(client):
         "confirmation": "password123",
     })
     assert res.status_code == 302
-    assert res.headers["Location"].endswith("/")
+    assert res.headers["Location"].endswith("/recovery-codes")
 
-    # Log out and log back in immediately
-    client.get("/logout")
+    # Log out via POST with CSRF and log back in immediately
+    client.post("/logout", data={"csrf_token": "tok"})
     client.get("/login")
     with client.session_transaction() as sess:
         sess["csrf_token"] = "tok"
@@ -229,8 +229,8 @@ def test_legacy_unverified_user_can_still_login(client):
 def test_removed_otp_routes_return_404(client):
     assert client.get("/verify-email").status_code == 404
     assert client.post("/resend-otp").status_code == 404
-    assert client.get("/forgot-password").status_code == 404
     assert client.get("/reset-password").status_code == 404
+    assert client.get("/forgot-password").status_code == 200
 
 
 # ==============================================================================
@@ -428,3 +428,174 @@ def test_admin_audit_log_recorded_on_moderation(client):
     )
     assert len(logs) == 1
     assert logs[0]["target_type"] == "post"
+
+
+def test_repost_protections(client):
+    owner = _create_user("rep_owner")
+    other = _create_user("rep_other")
+    pid_open = _create_post(owner["id"], status="open")
+    pid_done = _create_post(owner["id"], status="completed")
+
+    with client.session_transaction() as sess:
+        sess["user_id"] = other["id"]
+        sess["username"] = other["username"]
+        sess["is_admin"] = 0
+        sess["session_version"] = 1
+        sess["csrf_token"] = "tok"
+    assert client.post(f"/post/{pid_open}/repost", data={"csrf_token": "tok"}).status_code == 403
+
+    with client.session_transaction() as sess:
+        sess["user_id"] = owner["id"]
+        sess["username"] = owner["username"]
+        sess["is_admin"] = 0
+        sess["session_version"] = 1
+        sess["csrf_token"] = "tok"
+
+    assert client.post(f"/post/{pid_done}/repost", data={"csrf_token": "tok"}).status_code == 409
+    res_ok = client.post(f"/post/{pid_open}/repost", data={"csrf_token": "tok"})
+    assert res_ok.status_code == 302
+    assert client.post(f"/post/{pid_open}/repost", data={"csrf_token": "tok"}).status_code == 409
+
+
+def test_account_lockout_after_5_failed_logins(client):
+    u = _create_user("lockout")
+    env = {"REMOTE_ADDR": "10.10.10.55"}
+    client.get("/login", environ_base=env)
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    for _ in range(5):
+        r = client.post(
+            "/login",
+            data={"csrf_token": "tok", "username": u["username"], "password": "wrongpassword"},
+            environ_base=env,
+        )
+        assert r.status_code == 403
+    # 6th attempt even with right password is locked out
+    r_locked = client.post(
+        "/login",
+        data={"csrf_token": "tok", "username": u["username"], "password": "password123"},
+        environ_base=env,
+    )
+    assert r_locked.status_code == 403
+    row = db.execute("SELECT failed_login_count, locked_until FROM users WHERE id = ?", u["id"])[0]
+    assert row["failed_login_count"] >= 5
+    assert row["locked_until"] is not None
+
+
+def test_recovery_codes_and_forgot_password(client):
+    uname = f"rec_{uuid.uuid4().hex[:6]}"
+    client.get("/register")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    res = client.post("/register", data={
+        "csrf_token": "tok",
+        "username": uname,
+        "email": f"{uname}@example.com",
+        "neighborhood": "Vidyanagar, Davangere",
+        "password": "password123",
+        "confirmation": "password123",
+    })
+    assert res.status_code == 302
+    with client.session_transaction() as sess:
+        codes = sess.get("pending_recovery_codes")
+        reg_csrf = sess.get("csrf_token")
+    assert codes and len(codes) == 8
+
+    r_out = client.post("/logout", data={"csrf_token": reg_csrf})
+    assert r_out.status_code == 302
+    client.get("/forgot-password")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    r_reset = client.post("/forgot-password", data={
+        "csrf_token": "tok",
+        "username": uname,
+        "recovery_code": codes[0],
+        "password": "NewPassword99",
+        "confirmation": "NewPassword99",
+    })
+    assert r_reset.status_code == 302
+    # Reusing the same code fails
+    r_reuse = client.post("/forgot-password", data={
+        "csrf_token": "tok",
+        "username": uname,
+        "recovery_code": codes[0],
+        "password": "NewPassword88",
+        "confirmation": "NewPassword88",
+    })
+    assert r_reuse.status_code == 403
+
+
+def test_banned_user_identifiers_blocked_and_unban(client):
+    admin = _create_user("ban_adm", is_admin=1)
+    bad = _create_user("bad_usr")
+    bad_email = f"b.a.d.{uuid.uuid4().hex[:5]}@gmail.com"
+    db.execute("UPDATE users SET email = ? WHERE id = ?", bad_email, bad["id"])
+
+    with client.session_transaction() as sess:
+        sess["user_id"] = admin["id"]
+        sess["username"] = admin["username"]
+        sess["is_admin"] = 1
+        sess["session_version"] = 1
+        sess["csrf_token"] = "tok"
+
+    client.post(f"/admin/user/{bad['id']}/ban", data={"csrf_token": "tok"})
+    client.post("/logout", data={"csrf_token": "tok"})
+
+    # Attempt re-registration with normalized Gmail +tag variant
+    client.get("/register")
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+    local, dom = bad_email.split("@")
+    variant_email = local.replace(".", "") + "+spam@" + dom
+    r_ban = client.post("/register", data={
+        "csrf_token": "tok",
+        "username": f"new_{uuid.uuid4().hex[:6]}",
+        "email": variant_email,
+        "neighborhood": "Vidyanagar, Davangere",
+        "password": "Password123",
+        "confirmation": "Password123",
+    })
+    assert r_ban.status_code == 403
+
+
+def test_logout_post_only_with_csrf_and_strict_csp(client):
+    assert client.get("/logout").status_code == 405
+    res = client.get("/")
+    csp = res.headers.get("Content-Security-Policy", "")
+    assert "object-src 'none'" in csp
+    script_src = [p for p in csp.split(";") if "script-src" in p][0]
+    assert "'unsafe-inline'" not in script_src
+
+
+def test_profile_edit_and_password_change(client):
+    u = _create_user("prof")
+    with client.session_transaction() as sess:
+        sess["user_id"] = u["id"]
+        sess["username"] = u["username"]
+        sess["is_admin"] = 0
+        sess["session_version"] = 1
+        sess["csrf_token"] = "tok"
+
+    r_get = client.get("/profile/edit")
+    assert r_get.status_code == 200
+    assert b"Account Details" in r_get.data
+
+    r_upd = client.post("/profile/edit", data={
+        "csrf_token": "tok",
+        "username": u["username"],
+        "email": u["email"],
+        "phone": u["phone"],
+        "neighborhood": "MCC A Block, Davangere",
+    })
+    assert r_upd.status_code == 302
+    row = db.execute("SELECT neighborhood FROM users WHERE id = ?", u["id"])[0]
+    assert row["neighborhood"] == "MCC A Block, Davangere"
+
+    r_pw = client.post("/profile/password", data={
+        "csrf_token": "tok",
+        "current_password": "password123",
+        "new_password": "UpdatedPass99",
+        "confirmation": "UpdatedPass99",
+    })
+    assert r_pw.status_code == 302
+    assert client.get("/profile/edit").status_code == 200

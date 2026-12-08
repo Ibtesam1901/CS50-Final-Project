@@ -63,7 +63,7 @@
                         <td class="text-end pe-4">
                             <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
                                 <!-- Dismiss Report Form -->
-                                <form action="/admin/report/{{ r.id }}/dismiss" method="post" class="d-inline" onsubmit="return confirm('Dismiss this report?');">
+                                <form action="/admin/report/{{ r.id }}/dismiss" method="post" class="d-inline" data-confirm="Dismiss this report?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary" title="Dismiss report">
                                         <i class="fa-solid fa-check me-1"></i> Dismiss
@@ -72,14 +72,14 @@
 
                                 <!-- Toggle Hide / Unhide Form -->
                                 {% if not r.is_hidden %}
-                                <form action="/admin/post/{{ r.post_id }}/hide" method="post" class="d-inline" onsubmit="return confirm('Hide this post from all neighborhood feeds?');">
+                                <form action="/admin/post/{{ r.post_id }}/hide" method="post" class="d-inline" data-confirm="Hide this post from all neighborhood feeds?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-sm btn-warning" title="Hide post">
                                         <i class="fa-solid fa-eye-slash me-1"></i> Hide
                                     </button>
                                 </form>
                                 {% else %}
-                                <form action="/admin/post/{{ r.post_id }}/unhide" method="post" class="d-inline" onsubmit="return confirm('Restore this post to neighborhood feeds?');">
+                                <form action="/admin/post/{{ r.post_id }}/unhide" method="post" class="d-inline" data-confirm="Restore this post to neighborhood feeds?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-sm btn-outline-success" title="Restore post">
                                         <i class="fa-solid fa-eye me-1"></i> Restore
@@ -88,7 +88,7 @@
                                 {% endif %}
 
                                 <!-- Permanently Remove Post Form -->
-                                <form action="/admin/post/{{ r.post_id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Permanently remove this post?');">
+                                <form action="/admin/post/{{ r.post_id }}/delete" method="post" class="d-inline" data-confirm="Permanently remove this post?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-sm btn-danger" title="Permanently delete post">
                                         <i class="fa-solid fa-trash me-1"></i> Remove
@@ -96,7 +96,7 @@
                                 </form>
 
                                 <!-- Ban Author Form -->
-                                <form action="/admin/user/{{ r.author_id }}/ban" method="post" class="d-inline" onsubmit="return confirm('Ban this user account for policy violations?');">
+                                <form action="/admin/user/{{ r.author_id }}/ban" method="post" class="d-inline" data-confirm="Ban this user account for policy violations?">
                                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
                                     <button type="submit" class="btn btn-sm btn-dark" title="Ban user">
                                         <i class="fa-solid fa-user-slash me-1"></i> Ban User

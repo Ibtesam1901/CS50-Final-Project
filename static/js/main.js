@@ -426,13 +426,15 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="toast-header bg-primary text-white">
                 <i class="fa-solid fa-comment-dots me-2"></i>
                 <strong class="me-auto">${escapeHtml(title)}</strong>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close" onclick="this.closest('.toast').remove()"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
             <div class="toast-body bg-white text-dark">
                 <p class="small mb-1">${escapeHtml(body)}</p>
-                <a href="${linkUrl}" class="btn btn-sm btn-outline-primary py-0" style="font-size: 11px;">View Chat</a>
+                <a href="${linkUrl}" class="btn btn-sm btn-outline-primary py-0">View Chat</a>
             </div>
         `;
+        const closeToastBtn = toastEl.querySelector('.btn-close');
+        if (closeToastBtn) closeToastBtn.addEventListener('click', () => toastEl.remove());
         toastContainer.appendChild(toastEl);
         setTimeout(() => { if (toastEl) toastEl.remove(); }, 6000);
     }
@@ -444,4 +446,116 @@ document.addEventListener('DOMContentLoaded', () => {
             pollNotificationsSummary();
         }
     });
+});
+
+// CSP-safe delegated confirmation dialog for forms using data-confirm
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (form && form.dataset && form.dataset.confirm) {
+        if (!window.confirm(form.dataset.confirm)) {
+            e.preventDefault();
+        }
+    }
+});
+
+// Mobile & tablet navigation drawer + global location prompt modal
+document.addEventListener('DOMContentLoaded', () => {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+    const btn = document.getElementById('mobileMenuBtn');
+    const closeBtn = document.getElementById('mobileDrawerCloseBtn');
+    const drawer = document.getElementById('mobileDrawer');
+    const backdrop = document.getElementById('mobileDrawerBackdrop');
+    if (btn && drawer && backdrop) {
+        const openDrawer = () => {
+            drawer.classList.add('open');
+            backdrop.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+        };
+        const closeDrawer = () => {
+            drawer.classList.remove('open');
+            backdrop.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+        };
+        btn.addEventListener('click', openDrawer);
+        if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+        backdrop.addEventListener('click', closeDrawer);
+        drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', closeDrawer));
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
+        });
+    }
+
+    const locModalEl = document.getElementById('locationPromptModal');
+    if (locModalEl && typeof bootstrap !== 'undefined') {
+        const modal = new bootstrap.Modal(locModalEl);
+        modal.show();
+        const grantBtn = document.getElementById('grantLocationBtn');
+        const manualSelect = document.getElementById('manualLocalitySelect');
+        const applyManualBtn = document.getElementById('applyManualLocBtn');
+
+        if (applyManualBtn && manualSelect) {
+            applyManualBtn.addEventListener('click', async () => {
+                const val = manualSelect.value;
+                if (!val) { alert('Please select a locality from the list.'); return; }
+                const [latStr, lngStr, ...nameParts] = val.split(',');
+                const name = nameParts.join(',');
+                localStorage.setItem('neighborgrid_locality', name);
+                localStorage.setItem('neighborgrid_coords', JSON.stringify({ lat: parseFloat(latStr), lng: parseFloat(lngStr) }));
+                try {
+                    const resp = await fetch('/api/user/location', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({ latitude: parseFloat(latStr), longitude: parseFloat(lngStr), locality_name: name })
+                    });
+                    if (resp.ok) window.location.reload();
+                } catch (err) { console.error(err); }
+            });
+        }
+
+        if (grantBtn) {
+            grantBtn.addEventListener('click', () => {
+                if (!navigator.geolocation) { alert('Geolocation is not supported. Please pick a locality below.'); return; }
+                let locationHandled = false;
+                grantBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Detecting...';
+                grantBtn.disabled = true;
+
+                const timeoutId = setTimeout(() => {
+                    if (!locationHandled) {
+                        locationHandled = true;
+                        grantBtn.innerHTML = 'Location timed out';
+                        grantBtn.disabled = false;
+                        alert('Location detection took too long. Please pick your Davangere locality from the dropdown below!');
+                    }
+                }, 8000);
+
+                navigator.geolocation.getCurrentPosition(
+                    async (pos) => {
+                        if (locationHandled) return;
+                        locationHandled = true;
+                        clearTimeout(timeoutId);
+                        try {
+                            const resp = await fetch('/api/user/location', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                                body: JSON.stringify({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, locality_name: 'Davangere' })
+                            });
+                            if (resp.ok) window.location.reload();
+                            else { grantBtn.disabled = false; grantBtn.textContent = 'Outside Davangere — pick below'; }
+                        } catch (e) { grantBtn.disabled = false; }
+                    },
+                    () => {
+                        if (!locationHandled) {
+                            locationHandled = true;
+                            clearTimeout(timeoutId);
+                            grantBtn.textContent = 'Detect My Live GPS Location';
+                            grantBtn.disabled = false;
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 7500, maximumAge: 60000 }
+                );
+            });
+        }
+    }
 });

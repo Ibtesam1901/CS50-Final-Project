@@ -151,55 +151,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-    const desc = document.getElementById('description');
-    const counter = document.getElementById('charCounter');
-    if (desc && counter) {
-        desc.addEventListener('input', () => {
-            counter.textContent = `${desc.value.length} / 1000 characters`;
-        });
-    }
-
-    const catSelect = document.getElementById('category_id');
-    const urgencySelect = document.getElementById('urgency');
-    const emWarning = document.getElementById('emergencyWarning');
-
-    function checkEmergencyNotice() {
-        const isUrgent = urgencySelect.value === 'urgent';
-        const selectedOpt = catSelect.options[catSelect.selectedIndex];
-        const isEmergencyCat = selectedOpt && selectedOpt.getAttribute('data-emergency') === 'true';
-        if (isUrgent || isEmergencyCat) {
-            emWarning.classList.remove('d-none');
-        } else {
-            emWarning.classList.add('d-none');
-        }
-    }
-
-    if (catSelect && urgencySelect && emWarning) {
-        catSelect.addEventListener('change', checkEmergencyNotice);
-        urgencySelect.addEventListener('change', checkEmergencyNotice);
-    }
-
-    // Geolocation helper
-    const detectBtn = document.getElementById('detectLocationBtn');
-    if (detectBtn) {
-        detectBtn.addEventListener('click', () => {
-            if (navigator.geolocation) {
-                detectBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Locating...';
-                navigator.geolocation.getCurrentPosition(
-                    pos => {
-                        document.getElementById('latitude').value = pos.coords.latitude.toFixed(6);
-                        document.getElementById('longitude').value = pos.coords.longitude.toFixed(6);
-                        detectBtn.innerHTML = '<i class="fa-solid fa-check me-1"></i> Coordinates Set';
-                        detectBtn.classList.replace('btn-outline-secondary', 'btn-outline-success');
-                    },
-                    err => {
-                        alert('Could not retrieve location. You may enter cross streets or coordinates manually.');
-                        detectBtn.innerHTML = '<i class="fa-solid fa-crosshairs me-1"></i> Use My Current Location';
-                    }
-                );
-            }
-        });
-    }
-</script>
+<script src="{{ url_for('static', filename='js/post_form.js') }}?v={{ ASSET_VERSION }}"></script>
 {% endblock %}
