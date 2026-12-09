@@ -1,16 +1,18 @@
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#F5DFC5', 'primaryTextColor': '#3A1F17', 'primaryBorderColor': '#7A3F30', 'lineColor': '#A4624D'}}}%%
 flowchart TD
     Start(["Visitor opens /register"])
-    Submit["POST /register (CSRF + IP limit check)"]
-    ValFields{"Valid username, email, strong password, Davangere bounds?"}
+    DoubleTap["Client JS locks button (data-disable-on-submit='Creating account...')"]
+    Submit["POST /register (CSRF + ip_rate_limits + 10/min limiter)"]
+    ValFields{"Valid username, email, 6-digit PIN, strong password, Davangere bounds?"}
     ValBan{"Banned or duplicate normalized email/phone?"}
-    CreateUser["INSERT users + 8 hashed recovery_codes + security_logs"]
+    InsertUser["INSERT users (auto-heals stale Postgres users_id_seq on pkey error)"]
+    StoreCodes["Hash 8 recovery codes (pbkdf2:sha256:100000) + security_logs"]
     ShowCodes["Redirect /recovery-codes (one-time Copy / Download .txt)"]
     ConfirmCodes["POST /recovery-codes (checkbox saved_confirmed=on)"]
     HomeFeed["Authenticated Feed (/)"]
 
-    Start --> Submit --> ValFields
-    ValFields -->|"No"| Err400["400 Apology"]
+    Start --> DoubleTap --> Submit --> ValFields
+    ValFields -->|"No"| Inline400["Re-render register.html (400) with form_data preserved"]
     ValFields -->|"Yes"| ValBan
-    ValBan -->|"Yes"| Err403["403 / 400 Rejected"]
-    ValBan -->|"No"| CreateUser --> ShowCodes --> ConfirmCodes --> HomeFeed
+    ValBan -->|"Yes"| Inline403["Re-render register.html (403/400) + record ip_rate_limits"]
+    ValBan -->|"No"| InsertUser --> StoreCodes --> ShowCodes --> ConfirmCodes --> HomeFeed
