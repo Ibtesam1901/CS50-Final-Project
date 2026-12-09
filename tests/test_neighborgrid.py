@@ -460,6 +460,7 @@ def test_repost_protections(client):
 def test_account_lockout_after_5_failed_logins(client):
     u = _create_user("lockout")
     env = {"REMOTE_ADDR": "10.10.10.55"}
+    db.execute("DELETE FROM ip_rate_limits WHERE ip_address = ?", "10.10.10.55")
     client.get("/login", environ_base=env)
     with client.session_transaction() as sess:
         sess["csrf_token"] = "tok"

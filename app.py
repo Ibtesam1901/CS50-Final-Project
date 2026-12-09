@@ -803,7 +803,7 @@ def _store_recovery_codes(user_id):
     for code in plain_codes:
         db.execute(
             "INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)",
-            user_id, generate_password_hash(code),
+            user_id, generate_password_hash(code, method="pbkdf2:sha256:100000"),
         )
     return plain_codes
 

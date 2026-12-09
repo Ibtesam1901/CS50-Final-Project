@@ -15,7 +15,7 @@
                     <p class="text-muted small">Connect with your local mohalla &amp; housing society to share help, tools, and skills.</p>
                 </div>
 
-                <form action="/register" method="post" autocomplete="off">
+                <form action="/register" method="post" autocomplete="off" data-disable-on-submit="Creating account...">
                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
 
                     <div class="row g-3 mb-3">

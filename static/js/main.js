@@ -448,12 +448,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// CSP-safe delegated confirmation dialog for forms using data-confirm
+// CSP-safe delegated confirmation dialog + double-submit guard
 document.addEventListener('submit', (e) => {
     const form = e.target;
     if (form && form.dataset && form.dataset.confirm) {
         if (!window.confirm(form.dataset.confirm)) {
             e.preventDefault();
+            return;
+        }
+    }
+    if (form && form.dataset && form.dataset.disableOnSubmit) {
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn && !btn.disabled) {
+            btn.disabled = true;
+            btn.textContent = form.dataset.disableOnSubmit;
         }
     }
 });
