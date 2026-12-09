@@ -21,47 +21,49 @@
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
                             <label for="username" class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
-                            <input autofocus class="form-control" id="username" name="username" placeholder="e.g. rahul_sharma" type="text" required>
+                            <input autofocus class="form-control" id="username" name="username" value="{{ (form_data or {}).get('username', '') }}" placeholder="e.g. aarav_dvg" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required>
+                            <div class="form-text">3-20 characters: letters, numbers, or underscores.</div>
                         </div>
                         <div class="col-sm-6">
                             <label for="email" class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
-                            <input class="form-control" id="email" name="email" placeholder="name@example.in" type="email" required>
+                            <input class="form-control" id="email" name="email" value="{{ (form_data or {}).get('email', '') }}" placeholder="name@example.in" type="email" maxlength="80" required>
                         </div>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-sm-7">
                             <label for="neighborhood" class="form-label fw-semibold">Mohalla / Locality &amp; City <span class="text-danger">*</span></label>
-                            <input class="form-control" id="neighborhood" name="neighborhood" placeholder="e.g. Vidyanagar, Davangere or MCC A Block, Davangere" type="text" required>
+                            <input class="form-control" id="neighborhood" name="neighborhood" value="{{ (form_data or {}).get('neighborhood', '') }}" placeholder="e.g. Vidyanagar, Davangere or MCC A Block, Davangere" type="text" required>
                             <div class="form-text">Your feed &amp; map are scoped strictly to your locality.</div>
                         </div>
                         <div class="col-sm-5">
                             <label for="pincode" class="form-label fw-semibold">PIN Code</label>
-                            <input class="form-control" id="pincode" name="pincode" placeholder="e.g. 560038" type="text" maxlength="6">
+                            <input class="form-control" id="pincode" name="pincode" value="{{ (form_data or {}).get('pincode', '') }}" placeholder="e.g. 577005" type="text" inputmode="numeric" maxlength="6">
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label for="phone" class="form-label fw-semibold">Phone / WhatsApp Number</label>
-                        <input class="form-control" id="phone" name="phone" placeholder="e.g. +91 98765 43210" type="text">
+                        <label for="phone" class="form-label fw-semibold">Phone / WhatsApp Number (optional)</label>
+                        <input class="form-control" id="phone" name="phone" value="{{ (form_data or {}).get('phone', '') }}" placeholder="e.g. +91 98765 43210" type="tel">
                         <div class="form-text text-muted">
-                            <i class="fa-solid fa-lock text-success me-1"></i> Private: Only shared with neighbors after mutual agreement to help.
+                            <i class="fa-solid fa-lock text-success me-1"></i> Private: Your email and phone number are never shown to other neighbours.
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="bio" class="form-label fw-semibold">Brief Bio / Community Intro</label>
-                        <textarea class="form-control" id="bio" name="bio" rows="2" placeholder="Tell neighbors a little about yourself (e.g. 'Software engineer in 12th Main, have a drill machine and love gardening')..."></textarea>
+                        <textarea class="form-control" id="bio" name="bio" rows="2" placeholder="Tell neighbors a little about yourself (e.g. 'Engineering student in Vidyanagar, have a spare ladder and love gardening')...">{{ (form_data or {}).get('bio', '') }}</textarea>
                     </div>
 
                     <div class="row g-3 mb-4">
                         <div class="col-sm-6">
                             <label for="password" class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
-                            <input class="form-control" id="password" name="password" placeholder="Min. 8 characters" type="password" required>
+                            <input class="form-control" id="password" name="password" placeholder="Min. 8 characters" type="password" minlength="8" required>
+                            <div class="form-text">At least 8 chars, including 1 letter and 1 number.</div>
                         </div>
                         <div class="col-sm-6">
                             <label for="confirmation" class="form-label fw-semibold">Confirm Password <span class="text-danger">*</span></label>
-                            <input class="form-control" id="confirmation" name="confirmation" placeholder="Repeat password" type="password" required>
+                            <input class="form-control" id="confirmation" name="confirmation" placeholder="Repeat password" type="password" minlength="8" required>
                         </div>
                     </div>
 

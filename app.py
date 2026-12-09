@@ -1,4 +1,5 @@
 import os
+import re
 import math
 import secrets
 import time
@@ -821,9 +822,13 @@ def _log_security_event(user_id, event, details=None):
 @limiter.limit("10 per minute")
 def register():
     """Register user with validation, Davangere service-area check, and immediate login."""
+    def _reg_error(msg, status=400):
+        flash(msg, "danger")
+        return render_template("register.html", form_data=request.form), status
+
     if request.method == "POST":
         if not verify_csrf():
-            return apology("Invalid security token", 400)
+            return _reg_error("Your form session expired. Please submit again.", 400)
         if _check_ip_rate_limit("register", max_attempts=10, window_minutes=60):
             return render_template("429.html"), 429
 
@@ -840,29 +845,32 @@ def register():
         confirmation = request.form.get("confirmation")
 
         if not username or not email or not neighborhood or not password:
-            return apology("Must provide username, email, neighborhood, and password", 400)
+            return _reg_error("Must provide username, email, neighborhood, and password.", 400)
 
         if not USERNAME_REGEX.match(username):
-            return apology("Username must be 3-20 characters and contain only letters, numbers, or underscores", 400)
+            return _reg_error("Username must be 3-20 characters and contain only letters, numbers, or underscores.", 400)
 
         if email is not None and (not EMAIL_REGEX.match(email) or len(email) > 80):
-            return apology("Please provide a valid email address", 400)
+            return _reg_error("Please provide a valid email address.", 400)
+
+        if pincode and not re.match(r"^\d{6}$", pincode):
+            return _reg_error("PIN code must be 6 digits (e.g. 577005).", 400)
 
         ok_pw, pw_err = validate_password_strength(password)
         if not ok_pw:
-            return apology(pw_err, 400)
+            return _reg_error(pw_err, 400)
 
         if password != confirmation:
-            return apology("Passwords do not match", 400)
+            return _reg_error("Passwords do not match.", 400)
 
         existing = db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", username)
         if existing:
-            return apology("Username or email already registered", 400)
+            return _reg_error("That username is already registered. Please choose another username or log in.", 400)
 
         err_kind, err_msg = _check_banned_or_duplicate_identifiers(email, phone)
         if err_kind:
             _record_ip_failure("register", window_minutes=60)
-            return apology(err_msg, 403 if err_kind == "banned" else 400)
+            return _reg_error(err_msg, 403 if err_kind == "banned" else 400)
 
         latitude = None
         longitude = None
@@ -871,19 +879,22 @@ def register():
                 latitude = float(lat_raw)
                 longitude = float(lng_raw)
                 if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
-                    return apology("Invalid coordinates", 400)
+                    return _reg_error("Invalid coordinates.", 400)
                 if not is_within_service_area(latitude, longitude):
-                    return apology("NeighborGrid currently serves Davangere, Karnataka only. Please select a location within Davangere.", 400)
+                    return _reg_error("NeighborGrid currently serves Davangere, Karnataka only. Please select a location within Davangere.", 400)
         except ValueError:
             pass
 
-        _record_ip_failure("register", window_minutes=60)
         pw_hash = generate_password_hash(password)
-        user_id = db.execute(
-            """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, session_version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
-            username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
-        )
+        try:
+            user_id = db.execute(
+                """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, session_version)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
+                username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
+            )
+        except Exception:
+            return _reg_error("Username or email is already registered. Please try logging in.", 400)
+
         plain_codes = _store_recovery_codes(user_id)
         _log_security_event(user_id, "account_registered")
 
@@ -904,7 +915,7 @@ def register():
         flash(f"Swagat hai! Welcome to NeighborGrid, {username}! Save your recovery codes below.", "success")
         return redirect("/recovery-codes")
 
-    return render_template("register.html")
+    return render_template("register.html", form_data={})
 
 
 @app.route("/recovery-codes", methods=["GET", "POST"])

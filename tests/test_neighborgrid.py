@@ -599,3 +599,25 @@ def test_profile_edit_and_password_change(client):
     })
     assert r_pw.status_code == 302
     assert client.get("/profile/edit").status_code == 200
+
+
+def test_register_duplicate_preserves_form_and_shows_inline_error(client):
+    u = _create_user("dupcheck")
+    env = {"REMOTE_ADDR": "10.10.10.88"}
+    client.get("/register", environ_base=env)
+    with client.session_transaction() as sess:
+        sess["csrf_token"] = "tok"
+
+    res = client.post("/register", data={
+        "csrf_token": "tok",
+        "username": u["username"],
+        "email": "fresh_unused@example.com",
+        "neighborhood": "SS Layout, Davangere",
+        "pincode": "577005",
+        "password": "Password123",
+        "confirmation": "Password123",
+    }, environ_base=env)
+    assert res.status_code == 400
+    assert b"Create an Account" in res.data
+    assert b"already registered" in res.data
+    assert b"fresh_unused@example.com" in res.data
