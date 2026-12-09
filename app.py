@@ -886,14 +886,27 @@ def register():
             pass
 
         pw_hash = generate_password_hash(password)
+        insert_sql = """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, session_version)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"""
         try:
             user_id = db.execute(
-                """INSERT INTO users (username, email, hash, neighborhood, pincode, phone, bio, latitude, longitude, session_version)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
+                insert_sql,
                 username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
             )
-        except Exception:
-            return _reg_error("Username or email is already registered. Please try logging in.", 400)
+        except Exception as exc:
+            err_str = str(exc).lower()
+            if "pkey" in err_str and db.backend == "postgres":
+                # Auto-heal stale Postgres SERIAL sequence and retry once
+                db.execute("SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM users), 1), true)")
+                user_id = db.execute(
+                    insert_sql,
+                    username, email, pw_hash, neighborhood, pincode, phone, bio, latitude, longitude
+                )
+            elif "unique" in err_str or "duplicate" in err_str:
+                return _reg_error("That username or email is already registered. Please try logging in.", 400)
+            else:
+                app.logger.exception("Unexpected error during /register INSERT: %s", exc)
+                return _reg_error("We could not create your account due to a server error. Please try again in a moment.", 500)
 
         plain_codes = _store_recovery_codes(user_id)
         _log_security_event(user_id, "account_registered")

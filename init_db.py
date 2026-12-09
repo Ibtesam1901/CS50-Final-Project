@@ -182,6 +182,18 @@ def _init_postgres(raw_url):
                 text("INSERT INTO categories (name, description, icon) VALUES (:n, :d, :i) ON CONFLICT (name) DO NOTHING"),
                 {"n": name, "d": desc, "i": icon},
             )
+        for tbl in (
+            "users", "categories", "posts", "matches", "reports", "ratings",
+            "messages", "recovery_codes", "banned_identifiers", "ip_rate_limits",
+            "security_logs", "admin_audit_logs",
+        ):
+            conn.execute(
+                text(
+                    f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), "
+                    f"COALESCE((SELECT MAX(id) FROM {tbl}), 1), "
+                    f"(SELECT COUNT(*) > 0 FROM {tbl}))"
+                )
+            )
         secret_key = os.environ.get("SECRET_KEY", "")
         banned_rows = conn.execute(text("SELECT id, email, phone FROM users WHERE is_banned = 1")).fetchall()
         for row in banned_rows:
