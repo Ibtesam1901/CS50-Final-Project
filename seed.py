@@ -176,10 +176,18 @@ DEMO_POSTS = [
 def seed_demo_if_empty(db):
     """
     Idempotently seed 5 Davangere dummy accounts and 8 mutual-aid posts ONLY when
-    the posts table has 0 rows. Existing real user accounts are never touched.
+    0 active, visible, non-expired open posts exist in the feed. Existing real users
+    and historical posts are never overwritten or deleted.
     """
-    post_count_rows = db.execute("SELECT COUNT(id) AS cnt FROM posts")
-    if post_count_rows and post_count_rows[0]["cnt"] > 0:
+    active_rows = db.execute(
+        """SELECT COUNT(id) AS cnt FROM posts
+           WHERE status = 'open'
+             AND is_hidden = 0
+             AND is_flagged = 0
+             AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+             AND created_at >= datetime('now', '-14 days')"""
+    )
+    if active_rows and active_rows[0]["cnt"] > 0:
         return False
 
     cat_rows = db.execute("SELECT id, name FROM categories")
@@ -210,6 +218,9 @@ def seed_demo_if_empty(db):
         author_id = user_ids.get(p["author"])
         cat_id = cat_map.get(p["category"])
         if not author_id or not cat_id:
+            continue
+        dup = db.execute("SELECT id FROM posts WHERE user_id = ? AND title = ?", author_id, p["title"])
+        if dup:
             continue
         if p["status"] == "completed":
             pid = db.execute(
