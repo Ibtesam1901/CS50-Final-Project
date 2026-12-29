@@ -680,3 +680,13 @@ def test_new_post_inline_validation_and_locality_coords_fallback(client):
     assert res_ok.status_code == 302
     created = db.execute("SELECT latitude, longitude FROM posts WHERE user_id = ? ORDER BY id DESC LIMIT 1", u["id"])[0]
     assert created["latitude"] is not None and created["longitude"] is not None
+
+
+def test_seed_demo_if_empty_is_idempotent():
+    from seed import seed_demo_if_empty
+    # If DB already has posts, running seed_demo_if_empty returns False and duplicates nothing
+    before = db.execute("SELECT COUNT(id) AS cnt FROM posts")[0]["cnt"]
+    assert before >= 1
+    assert seed_demo_if_empty(db) is False
+    after = db.execute("SELECT COUNT(id) AS cnt FROM posts")[0]["cnt"]
+    assert after == before

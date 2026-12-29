@@ -123,6 +123,12 @@ def after_request(response):
     return response
 
 # Shared database instance imported from extensions.py
+if os.environ.get("AUTO_SEED_DEMO", "1") == "1" and not os.environ.get("PYTEST_CURRENT_TEST"):
+    try:
+        from seed import seed_demo_if_empty
+        seed_demo_if_empty(db)
+    except Exception as _seed_exc:
+        app.logger.warning("Demo auto-seed skipped: %s", _seed_exc)
 
 # Haversine distance formula (in Kilometers) for real-time proximity sorting
 def haversine_km(lat1, lon1, lat2, lon2):
