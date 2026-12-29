@@ -71,7 +71,6 @@ CS50-Final-Project/
 ├── docs/
 │   ├── TECHNICAL_DOCUMENTATION.md # Full engineering handbook (architecture, ER diagram, data dictionary, security matrix)
 │   ├── TECHNICAL_DOCUMENTATION.docx # Exported Word document copy
-│   ├── AI_VIDEO_CONTENT_PACK.md   # Launch video scripts and social kit for Davangere outreach
 │   └── diagrams/*.mmd             # 16 standalone Mermaid architecture and workflow diagrams
 ├── static/
 │   ├── css/theme.css              # Strict 5-color tokenized stylesheet and Bootstrap/Leaflet overrides

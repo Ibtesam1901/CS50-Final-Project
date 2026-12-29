@@ -286,7 +286,6 @@ CS50-Final-Project/
 ├── docs/
 │   ├── TECHNICAL_DOCUMENTATION.md # This complete engineering handbook
 │   ├── TECHNICAL_DOCUMENTATION.docx # Exported Word copy (generated before latest commit; regenerate via pandoc for 63bf21c updates)
-│   ├── AI_VIDEO_CONTENT_PACK.md   # Complete AI promotional video campaign kit for Davangere launch
 │   └── diagrams/*.mmd             # 16 standalone Mermaid diagram definitions
 ├── static/
 │   ├── css/theme.css              # Strict 5-color warm editorial design system, Bootstrap/Leaflet overrides, mobile-first styles
