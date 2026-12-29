@@ -624,3 +624,59 @@ def test_register_duplicate_preserves_form_and_shows_inline_error(client):
     assert b"Create an Account" in res.data
     assert b"already registered" in res.data
     assert b"fresh_unused@example.com" in res.data
+
+
+def test_new_post_inline_validation_and_locality_coords_fallback(client):
+    u = _create_user("postval")
+    cat_id = db.execute("SELECT id FROM categories LIMIT 1")[0]["id"]
+    with client.session_transaction() as sess:
+        sess["user_id"] = u["id"]
+        sess["username"] = u["username"]
+        sess["neighborhood"] = "Vidyanagar, Davangere"
+        sess["is_admin"] = 0
+        sess["session_version"] = 1
+        sess["csrf_token"] = "tok"
+
+    # Commercial attempt stays on /post/new (400) with form data preserved
+    res_comm = client.post("/post/new", data={
+        "csrf_token": "tok",
+        "post_type": "request",
+        "category_id": str(cat_id),
+        "urgency": "standard",
+        "title": "Ladder for Rs 500",
+        "description": "Need for weekend work",
+        "location_details": "Bapuji College Gate",
+        "neighborhood": "Vidyanagar, Davangere",
+    })
+    assert res_comm.status_code == 400
+    assert b"Create a Post" in res_comm.data
+    assert b"Ladder for Rs 500" in res_comm.data
+
+    # Residential address stays on /post/new (400) with form data preserved
+    res_addr = client.post("/post/new", data={
+        "csrf_token": "tok",
+        "post_type": "request",
+        "category_id": str(cat_id),
+        "urgency": "standard",
+        "title": "Need a 6-step ladder",
+        "description": "Need for 2 hours",
+        "location_details": "Flat 402",
+        "neighborhood": "Vidyanagar, Davangere",
+    })
+    assert res_addr.status_code == 400
+    assert b"Flat 402" in res_addr.data
+
+    # Valid submission without manual GPS auto-inherits selected Davangere locality coords
+    res_ok = client.post("/post/new", data={
+        "csrf_token": "tok",
+        "post_type": "request",
+        "category_id": str(cat_id),
+        "urgency": "standard",
+        "title": "Need a 6-step ladder",
+        "description": "Need for 2 hours near college",
+        "location_details": "Bapuji College Gate",
+        "neighborhood": "Vidyanagar, Davangere",
+    })
+    assert res_ok.status_code == 302
+    created = db.execute("SELECT latitude, longitude FROM posts WHERE user_id = ? ORDER BY id DESC LIMIT 1", u["id"])[0]
+    assert created["latitude"] is not None and created["longitude"] is not None

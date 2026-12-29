@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CS50x Final Project Opening Slide · NeighborGrid</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --almond: #F5DFC5;
+            --almond-50: #FBF1E4;
+            --redwood: #A4624D;
+            --redwood-700: #7A3F30;
+            --redwood-900: #3A1F17;
+            --fawn: #DFA477;
+            --khaki: #CBB093;
+            --cambridge: #A1B5A8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--redwood-900);
+            color: var(--almond);
+            font-family: 'DM Sans', system-ui, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px;
+        }
+        .slide {
+            width: 100%;
+            max-width: 1020px;
+            background: var(--almond);
+            color: var(--redwood-900);
+            border: 3px solid var(--fawn);
+            border-radius: 20px;
+            padding: 56px 64px;
+            box-shadow: 0 24px 60px rgba(58, 31, 23, 0.45);
+        }
+        .pill {
+            display: inline-block;
+            background: var(--cambridge);
+            color: var(--redwood-900);
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 6px 14px;
+            border-radius: 999px;
+            margin-bottom: 18px;
+        }
+        h1 {
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: clamp(2.4rem, 4.5vw, 3.6rem);
+            margin: 0 0 10px 0;
+            color: var(--redwood-900);
+            line-height: 1.1;
+        }
+        .subtitle {
+            font-size: 1.25rem;
+            color: var(--redwood-700);
+            margin: 0 0 36px 0;
+            font-weight: 500;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+        .item {
+            background: var(--almond-50);
+            border: 1.5px solid var(--khaki);
+            border-radius: 12px;
+            padding: 16px 20px;
+        }
+        .label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--redwood-700);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .value {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--redwood-900);
+        }
+        .editable {
+            outline: 1.5px dashed var(--redwood);
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+        .footer-note {
+            margin-top: 28px;
+            font-size: 0.9rem;
+            color: var(--redwood-700);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <main class="slide">
+        <span class="pill">Harvard CS50x · Final Project</span>
+        <h1>NeighborGrid · Mohalla Feed</h1>
+        <p class="subtitle">Hyperlocal, non-monetary mutual-aid web platform for Davangere, Karnataka</p>
+
+        <section class="grid">
+            <div class="item">
+                <div class="label">Student Name</div>
+                <div class="value">Syed Hassan Ibtesam</div>
+            </div>
+            <div class="item">
+                <div class="label">GitHub Username</div>
+                <div class="value">Ibtesam1901</div>
+            </div>
+            <div class="item">
+                <div class="label">edX Username (click to edit)</div>
+                <div class="value editable" contenteditable="true">[Enter Your edX Username]</div>
+            </div>
+            <div class="item">
+                <div class="label">City &amp; Country</div>
+                <div class="value">Davangere, India</div>
+            </div>
+            <div class="item">
+                <div class="label">Date Recorded</div>
+                <div class="value editable" id="recDate" contenteditable="true"></div>
+            </div>
+            <div class="item">
+                <div class="label">Live Web URL</div>
+                <div class="value">neighbor-grid.onrender.com</div>
+            </div>
+        </section>
+
+        <div class="footer-note">
+            <span><strong>Tip:</strong> Click the edX username box above to type yours, press <strong>F11</strong> for fullscreen, record 5–8s, then switch to your browser tab.</span>
+        </div>
+    </main>
+    <script>
+        document.getElementById('recDate').textContent = new Date().toLocaleDateString('en-US', {
+            year: 'numeric', month: 'long', day: 'numeric'
+        });
+    </script>
+</body>
+</html>

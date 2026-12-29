@@ -21,18 +21,19 @@
                     <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
 
                     <!-- Post Type Radio Toggle -->
+                    {% set fd = form_data or {} %}
                     <div class="mb-4">
                         <label class="form-label fw-bold d-block">What would you like to do? <span class="text-danger">*</span></label>
                         <div class="row g-2">
                             <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="post_type" id="type_request" value="request" checked>
+                                <input type="radio" class="btn-check" name="post_type" id="type_request" value="request" {% if fd.get('post_type', 'request') == 'request' %}checked{% endif %}>
                                 <label class="btn btn-outline-danger w-100 py-3 text-start" for="type_request">
                                     <div class="fw-bold fs-5"><i class="fa-solid fa-hand-holding-hand me-2"></i> Request Help / Borrow</div>
                                     <small class="text-muted d-block mt-1">Ask neighbors for a tool, assistance, or favor</small>
                                 </label>
                             </div>
                             <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="post_type" id="type_offer" value="offer">
+                                <input type="radio" class="btn-check" name="post_type" id="type_offer" value="offer" {% if fd.get('post_type') == 'offer' %}checked{% endif %}>
                                 <label class="btn btn-outline-success w-100 py-3 text-start" for="type_offer">
                                     <div class="fw-bold fs-5"><i class="fa-solid fa-gift me-2"></i> Offer Help / Lend</div>
                                     <small class="text-muted d-block mt-1">Lend equipment, share skills, or offer a hand</small>
@@ -46,9 +47,9 @@
                         <div class="col-md-7">
                             <label for="category_id" class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
                             <select class="form-select" id="category_id" name="category_id" required>
-                                <option value="" disabled selected>Select a category...</option>
+                                <option value="" disabled {% if not fd.get('category_id') %}selected{% endif %}>Select a category...</option>
                                 {% for cat in categories %}
-                                    <option value="{{ cat.id }}" {% if cat.id == 6 %}data-emergency="true"{% endif %}>
+                                    <option value="{{ cat.id }}" {% if cat.id == 6 %}data-emergency="true"{% endif %} {% if fd.get('category_id')|string == cat.id|string %}selected{% endif %}>
                                         {{ cat.name }} &mdash; {{ cat.description }}
                                     </option>
                                 {% endfor %}
@@ -57,8 +58,8 @@
                         <div class="col-md-5">
                             <label for="urgency" class="form-label fw-semibold">Urgency Level <span class="text-danger">*</span></label>
                             <select class="form-select" id="urgency" name="urgency" required>
-                                <option value="standard" selected>Standard (Regular priority)</option>
-                                <option value="urgent">Urgent (Needs attention soon)</option>
+                                <option value="standard" {% if fd.get('urgency', 'standard') == 'standard' %}selected{% endif %}>Standard (Regular priority)</option>
+                                <option value="urgent" {% if fd.get('urgency') == 'urgent' %}selected{% endif %}>Urgent (Needs attention soon)</option>
                             </select>
                         </div>
                     </div>
@@ -66,13 +67,13 @@
                     <!-- Emergency warning banner dynamically toggled or for Emergency Aid -->
                     <div id="emergencyWarning" class="alert alert-warning d-none py-2 px-3 small mb-3">
                         <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i>
-                        <strong>Notice:</strong> NeighborGrid is for neighborly assistance only. In case of fire, physical danger, or medical emergency, immediately call official emergency services.
+                        <strong>Notice:</strong> NeighborGrid is for neighborly assistance only. In case of fire, physical danger, or medical emergency, immediately dial 112 / 100 / 108.
                     </div>
 
                     <!-- Title -->
                     <div class="mb-3">
                         <label for="title" class="form-label fw-semibold">Post Title <span class="text-danger">*</span></label>
-                        <input class="form-control form-control-lg" id="title" name="title" placeholder="e.g. Need to borrow a step ladder for Saturday afternoon" maxlength="120" required>
+                        <input class="form-control form-control-lg" id="title" name="title" value="{{ fd.get('title', '') }}" placeholder="e.g. Need to borrow a step ladder for Saturday afternoon" maxlength="120" required>
                         <div class="form-text">Keep it clear and specific (up to 120 characters).</div>
                     </div>
 
@@ -80,9 +81,9 @@
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <label for="description" class="form-label fw-semibold mb-0">Detailed Description <span class="text-danger">*</span></label>
-                            <small class="text-muted" id="charCounter">0 / 1000 characters</small>
+                            <small class="text-muted" id="charCounter">{{ fd.get('description', '')|length }} / 1000 characters</small>
                         </div>
-                        <textarea class="form-control" id="description" name="description" rows="4" maxlength="1000" placeholder="Provide details: what exactly do you need, when, approximate location in {{ session.get('neighborhood') }}, and any timing details..." required></textarea>
+                        <textarea class="form-control" id="description" name="description" rows="4" maxlength="1000" placeholder="Provide details: what exactly do you need, when, approximate location in {{ session.get('neighborhood') }}, and any timing details..." required>{{ fd.get('description', '') }}</textarea>
                     </div>
 
                     <!-- Location / Landmark & Map Coordinates (Landmark Protection) -->
@@ -95,8 +96,9 @@
                                 <label for="location_details" class="form-label small fw-semibold">
                                     Public meeting point (not your home address) <span class="text-danger">*</span>
                                 </label>
-                                <input class="form-control form-control-sm" id="location_details" name="location_details" 
-                                       placeholder="e.g. Metro station gate, park entrance, temple, bakery, corner shop" required>
+                                <input class="form-control form-control-sm" id="location_details" name="location_details"
+                                       value="{{ fd.get('location_details', '') }}"
+                                       placeholder="e.g. Bapuji College Gate, Jayadeva Circle, park entrance, corner shop" required>
                                 <div class="form-text small text-muted">
                                     <i class="fa-solid fa-shield-halved text-success me-1"></i>
                                     Keep your exact flat/house number private! Use an identifiable public landmark nearby.
@@ -104,11 +106,11 @@
                             </div>
                             <div class="col-md-3 col-6">
                                 <label for="latitude" class="form-label small fw-semibold">Latitude</label>
-                                <input class="form-control form-control-sm" id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 14.4644">
+                                <input class="form-control form-control-sm" id="latitude" name="latitude" type="number" step="any" value="{{ fd.get('latitude', '') }}" placeholder="e.g. 14.4644">
                             </div>
                             <div class="col-md-3 col-6">
                                 <label for="longitude" class="form-label small fw-semibold">Longitude</label>
-                                <input class="form-control form-control-sm" id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 75.9218">
+                                <input class="form-control form-control-sm" id="longitude" name="longitude" type="number" step="any" value="{{ fd.get('longitude', '') }}" placeholder="e.g. 75.9218">
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -124,15 +126,16 @@
                         <div class="col-md-6">
                             <label for="neighborhood_select" class="form-label fw-semibold">Davangere Locality / Mohalla <span class="text-danger">*</span></label>
                             <select class="form-select" id="neighborhood_select" name="neighborhood" required>
+                                {% set chosen_loc = fd.get('neighborhood') or session.get('neighborhood') %}
                                 {% for loc in DAVANGERE_LOCALITIES %}
-                                <option value="{{ loc.name }}" {% if session.get('neighborhood') == loc.name %}selected{% endif %}>{{ loc.name }}</option>
+                                <option value="{{ loc.name }}" {% if chosen_loc == loc.name %}selected{% endif %}>{{ loc.name }}</option>
                                 {% endfor %}
                             </select>
                             <div class="form-text">Choose the active mohalla where this aid request or offer belongs.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="expires_at" class="form-label fw-semibold">Optional Expiry Date</label>
-                            <input class="form-control" id="expires_at" name="expires_at" type="date">
+                            <input class="form-control" id="expires_at" name="expires_at" type="date" value="{{ fd.get('expires_at', '') }}">
                             <div class="form-text">Post automatically closes if not matched by this date.</div>
                         </div>
                     </div>

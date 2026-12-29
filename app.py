@@ -1120,10 +1120,16 @@ def guidelines():
 @login_required
 @limiter.limit("20 per minute")
 def new_post():
-    """Create a new mutual-aid request or offer with commercial content enforcement"""
+    """Create a new mutual-aid request or offer with inline commercial/privacy validation."""
+    categories = db.execute("SELECT * FROM categories ORDER BY id ASC")
+
+    def _post_error(msg, status=400):
+        flash(msg, "danger")
+        return render_template("new_post.html", categories=categories, form_data=request.form), status
+
     if request.method == "POST":
         if not verify_csrf():
-            return apology("Invalid security token", 400)
+            return _post_error("Your form session expired. Please submit again.", 400)
 
         post_type = request.form.get("post_type")
         category_id = request.form.get("category_id")
@@ -1136,37 +1142,33 @@ def new_post():
         expires_at = request.form.get("expires_at") or None
 
         if post_type not in ["request", "offer"]:
-            return apology("Invalid post type", 400)
+            return _post_error("Invalid post type.", 400)
 
         if not title or len(title) > 120:
-            return apology("Title is required and must be under 120 characters", 400)
+            return _post_error("Title is required and must be under 120 characters.", 400)
 
         if not description or len(description) > 2000:
-            return apology("Description is required and must be under 2000 characters", 400)
+            return _post_error("Description is required and must be under 2000 characters.", 400)
 
-        # ----------------------------------------------------------------------
-        # ENFORCE NO BUYING / SELLING (COMMERCIAL CONTENT FILTER)
-        # ----------------------------------------------------------------------
+        # Enforce non-commercial mutual aid
         is_comm, match_term = check_commercial_content(title, description, location_details)
         if is_comm:
-            return apology(
+            return _post_error(
                 f"NeighborGrid is strictly non-commercial. Buying, selling, pricing, or payment language ('{match_term}') is not permitted. Please remove any prices or commercial terms.",
-                400
+                400,
             )
 
-        # ----------------------------------------------------------------------
-        # ENFORCE PUBLIC MEETING POINT (RESIDENTIAL ADDRESS WARNING - B2)
-        # ----------------------------------------------------------------------
+        # Enforce public meeting point (prevent accidental private home addresses)
         has_priv_addr, addr_term = check_private_address(location_details)
         if has_priv_addr and not request.form.get("confirm_landmark"):
-            return apology(
-                f"Privacy Notice: Your location details ('{addr_term}') appear to contain a private home or flat address. For neighbor safety, please use a public meeting point (such as a metro gate, park entrance, temple, or shop).",
-                400
+            return _post_error(
+                f"Privacy Notice: Your location details ('{addr_term}') appear to contain a private home or flat address. For neighbor safety, please use a public meeting point (such as Bapuji College Gate, Jayadeva Circle, a park entrance, or a corner shop).",
+                400,
             )
 
         cat_rows = db.execute("SELECT id FROM categories WHERE id = ?", category_id)
         if not cat_rows:
-            return apology("Invalid category selected", 400)
+            return _post_error("Invalid category selected.", 400)
 
         latitude = None
         longitude = None
@@ -1175,22 +1177,27 @@ def new_post():
                 latitude = float(lat_raw)
                 longitude = float(lng_raw)
                 if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
-                    return apology("Invalid coordinates", 400)
+                    return _post_error("Invalid coordinates.", 400)
                 if not is_within_service_area(latitude, longitude):
-                    return apology("NeighborGrid currently serves Davangere, Karnataka only. Please choose a location within Davangere.", 400)
+                    return _post_error("NeighborGrid currently serves Davangere, Karnataka only. Please choose a location within Davangere.", 400)
         except ValueError:
             pass
 
-        # Fallback to user's saved location coordinates if not manually entered
-        if latitude is None and session.get("user_lat"):
-            latitude = session.get("user_lat")
-            longitude = session.get("user_lng")
-
-        # B3: Neighborhood locality is explicitly chosen or taken from valid session
         chosen_locality = request.form.get("neighborhood", "").strip()
         user_neighborhood = chosen_locality or session.get("neighborhood") or "Vidyanagar, Davangere"
         if "Current" in user_neighborhood or "Location" in user_neighborhood or "Bengaluru" in user_neighborhood:
             user_neighborhood = "Vidyanagar, Davangere"
+
+        if latitude is None:
+            for loc in DAVANGERE_LOCALITIES:
+                if loc["name"].lower() == user_neighborhood.lower():
+                    latitude = loc["lat"]
+                    longitude = loc["lng"]
+                    break
+        if latitude is None and session.get("user_lat"):
+            latitude = session.get("user_lat")
+            longitude = session.get("user_lng")
+
         post_id = db.execute(
             """INSERT INTO posts (user_id, post_type, category_id, title, description, urgency, neighborhood, location_details, latitude, longitude, expires_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -1200,8 +1207,7 @@ def new_post():
         flash("Your post is now live on the mohalla map!", "success")
         return redirect(f"/post/{post_id}")
 
-    categories = db.execute("SELECT * FROM categories ORDER BY id ASC")
-    return render_template("new_post.html", categories=categories)
+    return render_template("new_post.html", categories=categories, form_data={})
 
 
 @app.route("/post/<int:post_id>")

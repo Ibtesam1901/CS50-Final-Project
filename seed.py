@@ -3,6 +3,8 @@ Production-safe seed script for NeighborGrid (Davangere, Karnataka).
 Ensures schema and the 8 standard mutual-aid categories exist, and optionally
 provisions one verified admin user if ADMIN_EMAIL, ADMIN_USERNAME, and ADMIN_PASSWORD
 environment variables are set. Never creates dummy users or posts.
+
+AI Citation (CS50x Final Project): Production-safe admin seeder updated with assistance from Google Antigravity / Gemini.
 """
 
 import os

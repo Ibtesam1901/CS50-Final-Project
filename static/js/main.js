@@ -498,9 +498,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const locModalEl = document.getElementById('locationPromptModal');
-    if (locModalEl && typeof bootstrap !== 'undefined') {
+    if (locModalEl && typeof bootstrap !== 'undefined' && !sessionStorage.getItem('ng_loc_skipped')) {
         const modal = new bootstrap.Modal(locModalEl);
         modal.show();
+        locModalEl.addEventListener('hidden.bs.modal', () => {
+            sessionStorage.setItem('ng_loc_skipped', '1');
+        });
         const grantBtn = document.getElementById('grantLocationBtn');
         const manualSelect = document.getElementById('manualLocalitySelect');
         const applyManualBtn = document.getElementById('applyManualLocBtn');

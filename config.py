@@ -1,6 +1,9 @@
 """
 Central configuration for NeighborGrid (Davangere, Karnataka).
 Single source of truth for map center, service-area bounding box, and localities.
+
+AI Citation (CS50x Final Project): Davangere locality coordinate table and bounding-box helper
+organized with assistance from Google Antigravity / Gemini.
 """
 
 DEFAULT_CITY = "Davangere, Karnataka"
