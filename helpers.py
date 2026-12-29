@@ -1,3 +1,6 @@
+# AI Citation (CS50x Final Project): Filter rules and security helpers developed with
+# assistance from Google Antigravity / Gemini (regex refinement, identifier normalization, recovery codes).
+
 import re
 import os
 import hmac

@@ -1,6 +1,8 @@
 // NeighborGrid Client-side Interactivity
 // Features: Local filtering/sorting, Relative time updates (Part B4),
 // Feed live polling with Sticky Pill (Part A1), and Notification summary polling (Part A3).
+// AI Citation (CS50x Final Project): Polling resilience, mobile drawer, double-submit guard,
+// and CSP-safe event delegation assisted by Google Antigravity / Gemini.
 
 document.addEventListener('DOMContentLoaded', () => {
     // ==============================================================================

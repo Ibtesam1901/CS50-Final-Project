@@ -1,189 +1,124 @@
 # NeighborGrid · Mohalla Feed (CS50x Final Project)
+#### Video Demo: <TODO: Paste your YouTube URL here before running submit50>
+#### Live Deployment: https://neighbor-grid.onrender.com/
+#### Description:
 
-#### Hyperlocal, Non-Monetary Mutual-Aid Web Platform for Indian Neighborhoods
-**Live Production URL:** [https://neighbor-grid.onrender.com/](https://neighbor-grid.onrender.com/)  
-**Video Demo:** [https://youtu.be/CS50x-NeighborGrid-Demo](https://youtu.be/CS50x-NeighborGrid-Demo) *(Update with your recording)*
+**NeighborGrid** is a hyperlocal, strictly **non-monetary** mutual-aid web application built for residential neighbourhoods (*mohallas*) in **Davangere, Karnataka**, developed as my final project for Harvard University's **CS50x: Introduction to Computer Science**.
 
----
-
-## 1. Project Overview & Motivation
-
-In urban Indian neighborhoods, apartment societies, and residential colonies (*mohallas*), residents live close physically yet often remain socially isolated. When a neighbor needs a step ladder, a power drill, an urgent blood donor, or a carpool ride to the metro station, commercial marketplaces impose transaction fees, encourage buying/selling spam, and compromise privacy.
-
-**NeighborGrid** is a production-grade, hyperlocal mutual-aid web platform designed to foster community solidarity. It operates on a strict **non-commercial, neighbor-to-neighbor policy**: no buying, selling, renting, or cash exchanges are permitted. Everything shared is through grassroots goodwill.
-
-The platform is localized for **Davangere, Karnataka** (*Mohalla Feed*, *Ghar Ka Samaan*, across Vidyanagar, MCC A & B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, and Shamanur Road), featuring live short polling updates, strict contact privacy, real-time walking distance calculations, private in-app coordination chat, star ratings, and community moderation.
+In urban Indian neighbourhoods, residents live physically close yet often lack a trusted, spam-free way to borrow a step ladder for an hour, offer coding or exam prep help, pick up medicine for a senior neighbour, or share extra garden cuttings. Commercial classifieds flood feeds with pricing and ads, while sharing personal phone numbers or exact home addresses in large public chat groups creates privacy risks. NeighborGrid solves both problems by pairing strict non-commercial content filtering with privacy-first geolocation and moderated 1-to-1 matching—without money, ads, or middlemen.
 
 ---
 
-## 2. Key Features
+## 1. Key Features
 
-### A. Non-Commercial Enforcement (Rule #1)
-- **Server-Side Commercial Content Filter:** Multi-language regex engine checks post creation and editing.
-- Blocks currency symbols (`Rs`, `Rs.`, `R s`, `₹`, `INR`, `/-`), English commercial words (`selling`, `for sale`, `fixed price`, `COD`, `cash`, `rent per day`, `charge`, `buy`, `discount`), digital payment apps (`UPI`, `GPay`, `PhonePe`, `Paytm`), and Hindi/Hinglish commercial words (`bechna`, `bechni`, `kimat`, `keemat`, `daam`, `rupaye`, `rupees`, `paise`, `bikau`).
-- Any attempt to monetize mutual aid is rejected before database insertion with a friendly guideline notice.
-- Community members can report suspicious posts via a dedicated modal for administrator review.
+### A. Strict Non-Commercial Mutual Aid (`helpers.py`)
+- Server-side regex enforcement (`check_commercial_content`) inspects post titles, descriptions, and location notes on creation and editing.
+- Automatically blocks currency symbols (`₹`, `Rs`, `INR`, `/-`), English selling/rental terms (`for sale`, `price`, `COD`, `charge`), digital payment wallets (`UPI`, `GPay`, `PhonePe`, `Paytm`), and Hindi/Hinglish commercial terms (`bechna`, `kimat`, `daam`, `rupaye`).
 
-### B. Live Updates Architecture (No WebSockets / Free-Tier Optimized)
-To eliminate manual page refreshes on Render's free tier (where WebSockets/SocketIO are fragile with Gunicorn sync workers):
-- **Lightweight Short Polling:**
-  - **Feed Updates (`GET /api/posts/updates`):** Polls every 10 seconds while the browser tab is active. Detects new posts, status changes, and deletions without disrupting active scrolling via a non-intrusive sticky alert pill (*"X new posts · Tap to view"*).
-  - **In-App Direct Chat (`GET /api/threads/<id>/messages`):** Polls every 3 seconds while a thread is open and visible (15s in background). Renders incoming messages, shows a subtle `· Seen` marker via `read_at`, and preserves scroll position.
-  - **Client-Side Idempotency:** Prevents duplicate chat messages on double-click or network retry using a client-generated UUID key.
-  - **Notification Summary (`GET /api/notifications/summary`):** Polls every 18 seconds, dynamically updating the navbar badge, browser tab title prefix (e.g. `(2) NeighborGrid`), and non-intrusive toast alerts.
-- **Page Visibility API Integration:** Automatically pauses or throttles polling when the user switches tabs, resuming with an immediate fetch upon return.
-- **Worker Configuration:** Configured Gunicorn with 3 sync workers and 2 threads (`gunicorn --workers 3 --threads 2 --bind 0.0.0.0:$PORT app:app`) to ensure polling requests never block standard page loads.
+### B. Privacy Shielding & Davangere Geofencing (`config.py`, `helpers.py`)
+- **Username-Only Identity:** Other residents only ever see your `username`, general Davangere locality, and mutual-aid reputation/ratings (`profile.html`). Email addresses and phone numbers are never rendered publicly (`Only your username is visible to other neighbours`).
+- **~100m Coordinate Jitter:** `jitter_coordinate()` rounds coordinates to 3 decimal places (~110m) before public map or feed API rendering so exact house locations remain private.
+- **Public Meeting Point Guard:** `check_private_address()` detects accidental flat/door/house numbers (e.g., `Flat 402`, `House No. 12`, `Door No. 5`) and warns users to select public Davangere landmarks instead.
+- **Service-Area Fencing:** All coordinates are validated against the Davangere bounding box (`14.35–14.58°N, 75.82–76.02°E`) across 10 standardized localities (Vidyanagar, MCC A & B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, Shamanur Road).
 
-### C. Privacy Shielding & Public Meeting Points (B2)
-- **Landmark Privacy Guard:** Public meeting points (cross streets/landmarks) are required instead of residential addresses. The backend checks for private patterns (e.g. `Flat 402`, `House No. 12`, `Door No. 5B`, `#42`, `Apartment`) and blocks accidental home address submissions.
-- **Coordinate Privacy Jitter (~100m):** Coordinates are jittered by ~100m before public map rendering so exact house locations are never exposed.
-- **Two-Tier Contact Concealment:** Phone numbers, WhatsApp, and emails are **never** rendered publicly. Direct contact details are strictly unlocked on the server only after the post owner clicks **Accept** on a neighbor's response.
+### C. Post Lifecycle, Distance Sorting & Live Updates
+- **Mutual-Aid Lifecycle:** Every post transitions strictly through `open → in_progress → completed` (unlocking mutual 1–5 star ratings) or `cancelled`.
+- **Interactive Leaflet Map (`/map` & `/feed`):** Centered on Davangere (`14.4644, 75.9218`), displaying jittered pins with category/urgency filtering, Haversine distance (`haversine_km`), and OpenStreetMap tile-error fallbacks.
+- **Page-Visibility Short Polling (`main.js`, `post_detail.js`):** Feed updates poll `/api/posts/updates` every 10s, notification badges poll `/api/notifications/summary` every 18s, and unlocked 1-to-1 private chats poll `/api/threads/<id>/messages` every 3s (throttling to 15s when backgrounded) with `idempotency_key` duplicate prevention and client-side UTC-to-local time rendering.
+- **Repost Anti-Abuse (`POST /post/<id>/repost`):** Enforces ownership (`403`), `open` + visible state (`409`), a 24-hour cooldown, a cap of 3 reposts per post, and a `5 per hour` rate limit.
 
-### D. Real-Time Proximity Engine & Locality Standards
-- **Haversine Distance Engine:** Calculates exact walking and driving distance in kilometers (`haversine_km`) between the viewer and each post pin.
-- **Radius & Proximity Sorting:** The feed supports live radius filtering (within 500m, 1km, 2km, 5km, or any radius) and sorting by *Nearest*, *Urgent First*, or *Newest*.
-- **Standardized Localities:** Standardized dropdown of Davangere localities (Vidyanagar, MCC A Block, MCC B Block, PJ Extension, SS Layout, KTJ Nagar, Jayadeva Circle, Anjaneya Badavane, Nittuvalli, Shamanur Road). Coordinates outside the Davangere service-area bounding box (`14.35–14.58 N`, `75.82–76.02 E`) are rejected. Placeholder labels such as "Your Current Location" are prohibited.
-
-### E. Social Previews & Friendly Timestamps (B4, B7)
-- **Live Relative Time Updates:** Timestamps render as `"just now"`, `"5 min ago"`, `"Yesterday"`, or `"3 days ago"`, updating live on the client every 60 seconds without refetching. Hovering displays the full exact timestamp in a tooltip.
-- **Rich Social Previews (Open Graph & Twitter Cards):** Styled 1200x630 branded banner (`/static/og-image.png`), `twitter:card = summary_large_image`, `og:url`, and post-specific titles/descriptions.
-- **Recently Completed Strip (B5):** Showcases recent community mutual aid completions to visitors without requiring login.
+### D. Account Security, Recovery Codes & Profile Management
+- **Authentication & Recovery Without Email:** Passwords use Werkzeug `scrypt` hashing (`8+` chars with letter and digit). Because free-tier email OTP delivery proved unreliable in early testing, registration (`POST /register`) immediately issues **8 single-use `XXXXX-XXXXX` recovery codes** (hashed with `pbkdf2:sha256:100000`), displayed once on `/recovery-codes` with Copy and `.txt` download buttons, and usable on `/forgot-password` to reset passwords and revoke old sessions via `session_version`.
+- **Brute-Force & Ban Resistance:** Failed logins trigger a 15-minute database lockout after 5 consecutive failures (`failed_login_count`, `locked_until`), persisted alongside `ip_rate_limits`, `Flask-Limiter`, and a styled `429` page. When an admin bans an account, normalized email and phone numbers are stored as keyed HMAC-SHA256 digests in `banned_identifiers` to block trivial re-registration.
+- **Profile & Security Settings (`/profile/edit`):** Residents can update their locality, change usernames (with a 30-day cooldown), update email/phone (requiring current password), rotate passwords (revoking other sessions), regenerate recovery codes, and inspect their personal `security_logs`.
+- **OWASP Headers & Strict CSP:** Zero `'unsafe-inline'` in `script-src` (using per-request `csp_nonce` and external `static/js/*.js` modules), `POST`-only CSRF-verified `/logout`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and HSTS in HTTPS production.
 
 ---
 
-## 3. Tech Stack
+## 2. Design Choices & Trade-Offs Debated
 
-- **Backend:** Python 3.11+, Flask, Gunicorn WSGI
-- **Database:** SQLite with `cs50` / `sqlite3` abstraction layer (`db_helper.py`)
-- **Frontend:** HTML5, CSS3, JavaScript (ES6+), Bootstrap 5, Font Awesome 6
-- **Mapping & GIS:** Leaflet.js, OpenStreetMap tiles, Nominatim reverse geocoding API
-- **Testing:** `pytest` unit and integration test suite (18/18 passing)
+1. **Short Polling vs. WebSockets:** WebSockets require dedicated worker classes (`eventlet`/`gevent`) or external pub/sub brokers that add fragility on free cloud tiers. Page-Visibility-aware short polling (`main.js`, `post_detail.js`) works reliably on standard WSGI threads while throttling automatically when tabs are inactive.
+2. **Recovery Codes vs. Email/OTP Verification:** Early versions used the Resend email API for 6-digit OTP verification, which blocked legitimate signups when unverified sender domains encountered delivery failures. Removing OTP and replacing account recovery with 8 single-use hashed recovery codes (plus an admin temporary-password fallback with `must_change_password=1`) kept registration reliable offline and in production.
+3. **Dual SQLite / PostgreSQL Abstraction (`db_helper.py`) vs. Ephemeral Disk:** Storing `neighborgrid.db` on Render's ephemeral disk caused user data to reset on deploys. Rather than rewriting every query into ORM models, `db_helper.SQL` translates `?` placeholders and SQLite `datetime('now')` expressions dynamically to PostgreSQL (`SQLAlchemy` + `psycopg`), resynchronizes PostgreSQL `SERIAL` sequences on startup (`init_db.py`), and normalizes returned `datetime` objects into ISO strings while keeping local SQLite zero-config for development and `pytest`.
+4. **Single Gunicorn Worker (`--workers 1 --threads 4`) vs. Multiple Workers:** Multi-worker Gunicorn splits `Flask-Limiter`'s default `memory://` counters across processes. Running 1 process with 4 threads (`Procfile`) shares limiter state cleanly while supporting optional `REDIS_URL` / `RATELIMIT_STORAGE_URI` upgrades.
+5. **Custom Warm Editorial Design System (`theme.css`) without Build Steps:** Using CSS custom properties (`#A1B5A8`, `#CBB093`, `#DFA477`, `#A4624D`, `#F5DFC5`) over CDN Bootstrap 5 avoids Node/Webpack build complexity while guaranteeing zero pure white/black, `16px` mobile inputs, `>= 44x44px` tap targets, and strict CSP compliance.
 
 ---
 
-## 4. Architecture & File Structure
+## 3. Project File Structure
 
-```
+```text
 CS50-Final-Project/
-│
-├── app.py                   # Central controller, polling endpoints, proximity logic, API routes
-├── db_helper.py             # CS50 SQL wrapper with fallback to sqlite3 and connection pooling
-├── helpers.py               # View decorators, Hinglish commercial filter, address regex, coordinate jitter
-├── init_db.py               # Database initialization and idempotent schema migration engine
-├── schema.sql               # SQLite DDL schema with relational tables, foreign keys, and indexes
-├── seed.py                  # Realistic Bengaluru demo data across 5 localities with chat & ratings
-├── requirements.txt         # Pinned Python package dependencies
-├── Procfile                 # Cloud deployment process file for Render (3 workers, 2 threads)
-├── .env.example             # Example environment variable template (SECRET_KEY, PORT, etc.)
-│
+├── app.py                         # Core Flask application: security headers, CSRF, auth, feed, map, matching, chat, profile & admin routes
+├── config.py                      # Single source of truth for Davangere DEFAULT_CENTER, SERVICE_BOUNDS, and 10 localities
+├── db_helper.py                   # Dual-dialect SQL wrapper (PostgreSQL via SQLAlchemy+psycopg / local SQLite fallback) & dialect translator
+├── extensions.py                  # Shared db factory preventing circular imports across blueprints
+├── helpers.py                     # Commercial & residential address regex filters, ~100m jitter, safe redirects, HMAC normalization, recovery codes
+├── init_db.py                     # Idempotent schema creation, column migrations, indexes, ban backfill, and Postgres SERIAL sequence sync
+├── logging_config.py              # Single-line JSON structured logging, X-Request-ID tracking, and optional Sentry error scrubbing
+├── migrate_sqlite_to_postgres.py  # Non-destructive CLI script to copy existing SQLite data into PostgreSQL
+├── schema.sql                     # Reference DDL schema (12 tables + indexes + 8 categories)
+├── seed.py                        # Production-safe category & optional environment-variable admin initializer
+├── Procfile                       # Render Gunicorn startup command (--workers 1 --threads 4 --timeout 60)
+├── pyproject.toml                 # pytest pythonpath and ruff linter configuration
+├── requirements.txt               # Python package dependencies
+├── .env.example                   # Sample environment variables template
+├── DEPLOY.md                      # Detailed Render PostgreSQL and environment variable deployment guide
+├── .github/workflows/ci.yml       # GitHub Actions CI running ruff lint and pytest against both SQLite and PostgreSQL 16
+├── blueprints/
+│   ├── __init__.py                # Blueprints package marker
+│   └── health.py                  # Liveness (/health) and DB-latency readiness (/healthz) endpoints
+├── docs/
+│   ├── TECHNICAL_DOCUMENTATION.md # Full engineering handbook (architecture, ER diagram, data dictionary, security matrix)
+│   ├── TECHNICAL_DOCUMENTATION.docx # Exported Word document copy
+│   ├── AI_VIDEO_CONTENT_PACK.md   # Launch video scripts and social kit for Davangere outreach
+│   └── diagrams/*.mmd             # 16 standalone Mermaid architecture and workflow diagrams
 ├── static/
-│   ├── css/styles.css       # Custom design system with Indian color accents, badge styles, steppers
-│   ├── js/main.js           # Live polling engine, sticky pill, relative time, search, radius, sort
-│   └── og-image.png         # 1200x630 branded social media preview card
-│
-├── templates/
-│   ├── layout.html          # Base template, navbar badge, social meta tags, emergency banner, geo modal
-│   ├── index.html           # Mohalla feed, sticky new posts pill, recently completed strip, live map
-│   ├── post_detail.html     # Post view, action CTA, live 3s chat polling, seen marker, WhatsApp share
-│   ├── dashboard.html       # User dashboard: My posts, incoming responses, sent offers, repost button
-│   ├── new_post.html        # Post creation with landmark privacy warning and required locality dropdown
-│   ├── edit_post.html       # Post editing form with commercial filter and landmark privacy checks
-│   ├── profile.html         # Resident profile with reputation badges, star ratings, and history
-│   ├── admin_reports.html   # Moderator dashboard: Dismiss report, hide/restore, remove post, ban user
-│   ├── guidelines.html      # Community mutual aid guidelines & emergency service disclaimers
-│   ├── login.html           # Login page with safe ?next= redirection
-│   ├── register.html        # User registration with locality and coordinate capture
-│   ├── 404.html             # Styled 404 Not Found error page
-│   └── 500.html             # Styled 500 Internal Server Error page
-│
+│   ├── css/theme.css              # Strict 5-color tokenized stylesheet and Bootstrap/Leaflet overrides
+│   ├── og-image.png               # 1200x630 Open Graph / Twitter social preview banner
+│   └── js/                        # CSP-safe external scripts (main.js, feed.js, map_page.js, post_detail.js, post_form.js, profile_edit.js, recovery_codes.js)
+├── templates/                     # 22 Jinja2 HTML templates (landing, feed, map, post detail/chat, auth, recovery codes, profile edit, admin, 403/404/429/500)
+├── test_constraints.py            # SQLite schema check-constraint & unique-constraint verification test
+├── test_suite.py                  # Early integration test script kept for reference
 └── tests/
-    └── test_neighborgrid.py # 18-test Pytest suite (live polling, chat security, idempotency, filters)
+    └── test_neighborgrid.py       # 31 automated pytest unit/integration/security tests (32 total with test_constraints.py)
 ```
 
 ---
 
-## 5. Local Setup Instructions
+## 4. Local Setup & Running Tests
 
-### 1. Clone the repository
 ```bash
 git clone https://github.com/Ibtesam1901/CS50-Final-Project.git
 cd CS50-Final-Project
-```
-
-### 2. Create a virtual environment & install requirements
-```bash
 python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On macOS/Linux:
-source venv/bin/activate
-
+# Windows PowerShell: venv\Scripts\Activate.ps1
+# macOS / Linux:      source venv/bin/activate
 pip install -r requirements.txt
-```
-
-### 3. Initialize Database (Empty First-Run Behaviour)
-```bash
 python init_db.py
+python app.py
 ```
-*Creates `neighborgrid.db` with the 8 standard mutual-aid categories and zero dummy users or posts. To provision an initial verified admin account, set `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` and run `python seed.py`.*
 
-### Required Environment Variables (Production / Render)
-- `SECRET_KEY` (required in production)
-- `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (optional, for `seed.py` admin provisioning)
+Run the automated test suite (`pytest` runs 32 tests covering content filters, bounds, registration, lockouts, recovery codes, banned identifiers, CSRF logout, strict CSP, repost rules, chat authorization, and health probes):
 
-### 4. Run the Test Suite
 ```bash
 pytest -v
 ```
-*All 18 integration, live polling, and security tests will execute and pass.*
 
-### 5. Start Local Development Server
-```bash
-python -m flask run
-```
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
+*(See [DEPLOY.md](DEPLOY.md) for Render PostgreSQL setup using `DATABASE_URL`, `SECRET_KEY`, and `/healthz`.)*
 
 ---
 
-## 6. Cloud Deployment Notes (Render & Ephemeral Storage)
+## 5. Technical Documentation & Diagrams
 
-NeighborGrid is deployed to Render at [https://neighbor-grid.onrender.com/](https://neighbor-grid.onrender.com/).
-
-### Important Note on SQLite in Cloud Free Tiers
-- **Ephemeral Filesystem:** On Render's free tier, the web container filesystem is ephemeral. Whenever the service spins down due to inactivity or restarts upon a new git deployment, the SQLite database (`neighborgrid.db`) resets to its seeded state.
-- **Production Recommendation:** For continuous persistence in production, mount a **Render Persistent Disk** to the `/data` directory and configure `DATABASE_PATH=/data/neighborgrid.db`, or migrate `db_helper.py` to PostgreSQL using Render's Managed Postgres.
-
----
-
-## 7. Two-Browser Verification Checklist
-
-To test live updates and mutual-aid flow across two separate users:
-1. **Window A (Google Chrome)**: Log in as `aarav_patel` (`password123`).
-2. **Window B (Firefox or Incognito)**: Log in as `priya_sharma` (`password123`).
-3. **Live Feed Test**:
-   - In Window A, submit a new post (`/post/new`): *"Need a torque wrench for bicycle repair"*.
-   - In Window B, keep the home feed (`/`) open without manually refreshing.
-   - Within 10 seconds, the sticky alert pill appears at the top: *"1 new post · Tap to view"*. Click it to prepend the new post without losing scroll position.
-4. **Live In-App Chat Test**:
-   - In Window B, view Aarav's post and submit an offer: *"I have one in my toolkit, happy to lend!"*.
-   - In Window A, open `/dashboard`, click **Accept** on Priya's offer.
-   - Both users open the post page.
-   - Send messages back and forth in the in-app chat box.
-   - Messages appear automatically within 3 seconds on the other screen, the `· Seen` status updates live, and auto-scrolling triggers smoothly without page reloads.
-
----
-
-## 8. Academic Honesty & Credits
-
-Developed by **Syed Hassan Ibtesam** for Harvard University's **CS50x: Introduction to Computer Science**.
-- Maps powered by [Leaflet.js](https://leafletjs.com/) and [OpenStreetMap](https://www.openstreetmap.org/).
-- Reverse geocoding via OpenStreetMap Nominatim.
-- Icons by [Font Awesome](https://fontawesome.com/).
-
----
-
-## 9. Technical Documentation
-
-For the complete engineering handbook (architecture, ER diagram, data dictionary, security model, design system, route reference, git decision log, and 16 Mermaid diagrams):
-- **Main Handbook:** [docs/TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md)
+For the full engineering handbook covering system architecture, ER diagrams, all 43 routes, security controls, and the chronological decision log:
+- **Engineering Handbook:** [docs/TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md)
 - **Mermaid Diagrams:** [docs/diagrams/](docs/diagrams/)
+
+---
+
+## 6. Academic Honesty & AI Tools Citation
+
+Built by **Syed Hassan Ibtesam** for Harvard University's **CS50x**.
+- **AI Assistance Citation:** In accordance with CS50x's Final Project Academic Honesty policy, AI coding assistants (**Google Antigravity / Gemini**) were used alongside my own design, product decisions, and review to assist with refactoring, dual SQLite/PostgreSQL query translation, OWASP security hardening, responsive CSS/UI styling, documentation generation, and expanding the `pytest` suite. Every usage is cited in code file headers across the repository.
+- **Open-Source Libraries & Services:** Maps powered by [Leaflet.js](https://leafletjs.com/) and [OpenStreetMap](https://www.openstreetmap.org/), UI structure via [Bootstrap 5](https://getbootstrap.com/), icons by [Font Awesome](https://fontawesome.com/), and typography via [Google Fonts](https://fonts.google.com/) (*Fraunces* & *DM Sans*).

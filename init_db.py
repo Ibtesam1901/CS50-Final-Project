@@ -2,6 +2,9 @@
 Idempotent database initialization and schema migration for NeighborGrid.
 Supports both PostgreSQL (via DATABASE_URL) and local SQLite.
 Never drops or resets existing user data.
+
+AI Citation (CS50x Final Project): Idempotent schema migrations, identifier backfill,
+and PostgreSQL SERIAL sequence synchronization developed with assistance from Google Antigravity / Gemini.
 """
 
 import os

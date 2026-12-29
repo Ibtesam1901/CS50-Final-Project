@@ -1,6 +1,8 @@
 """
 NeighborGrid Unit & Integration Test Suite (Davangere Edition).
 Self-contained fixtures: makes no assumptions about seeded demo data.
+
+AI Citation (CS50x Final Project): Automated pytest suite expanded with assistance from Google Antigravity / Gemini.
 """
 
 import uuid

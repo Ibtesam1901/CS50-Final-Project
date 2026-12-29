@@ -1,3 +1,7 @@
+# AI Citation (CS50x Final Project): Core design and product logic by Syed Hassan Ibtesam.
+# Refactoring, security hardening (CSP nonces, lockouts, recovery codes, HMAC bans),
+# PostgreSQL compatibility fixes, and test coverage assisted by Google Antigravity / Gemini.
+
 import os
 import re
 import math

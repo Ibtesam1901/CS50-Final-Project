@@ -1,4 +1,8 @@
-"""Structured JSON logging and optional Sentry initialization for NeighborGrid."""
+"""
+Structured JSON logging and optional Sentry initialization for NeighborGrid.
+
+AI Citation (CS50x Final Project): Observability middleware generated with assistance from Google Antigravity / Gemini.
+"""
 
 import json
 import logging

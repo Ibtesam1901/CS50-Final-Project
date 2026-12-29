@@ -1,3 +1,6 @@
+# AI Citation (CS50x Final Project): Dual SQLite/PostgreSQL adapter and dialect/timestamp
+# normalization developed with assistance from Google Antigravity / Gemini.
+
 import os
 import re
 import sqlite3

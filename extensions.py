@@ -1,4 +1,8 @@
-"""Shared application extensions for NeighborGrid."""
+"""
+Shared application extensions for NeighborGrid.
+
+AI Citation (CS50x Final Project): Blueprint-safe database extension scaffolded with Google Antigravity / Gemini.
+"""
 
 import os
 from db_helper import SQL_PROVIDER

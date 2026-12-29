@@ -1,4 +1,8 @@
-"""Liveness and readiness healthcheck blueprint."""
+"""
+Liveness and readiness healthcheck blueprint.
+
+AI Citation (CS50x Final Project): Readiness healthcheck blueprint assisted by Google Antigravity / Gemini.
+"""
 
 import time
 from flask import Blueprint, jsonify
