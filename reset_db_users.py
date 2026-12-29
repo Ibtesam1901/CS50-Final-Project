@@ -14,37 +14,22 @@ AI Citation (CS50x Final Project): Administrative database cleanup CLI assisted 
 """
 
 import argparse
-from init_db import init_db
+from init_db import init_db, USER_DATA_TABLES
 from db_helper import SQL_PROVIDER
-
-
-TABLES_TO_CLEAR = [
-    "admin_audit_logs",
-    "security_logs",
-    "ip_rate_limits",
-    "banned_identifiers",
-    "recovery_codes",
-    "messages",
-    "ratings",
-    "reports",
-    "matches",
-    "posts",
-    "users",
-]
 
 
 def reset_all_user_data(with_demo=False):
     init_db()
     db = SQL_PROVIDER("sqlite:///neighborgrid.db")
 
-    for tbl in TABLES_TO_CLEAR:
+    for tbl in USER_DATA_TABLES:
         db.execute(f"DELETE FROM {tbl}")
 
     if db.backend == "postgres":
-        for tbl in TABLES_TO_CLEAR:
+        for tbl in USER_DATA_TABLES:
             db.execute(f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), 1, false)")
     else:
-        for tbl in TABLES_TO_CLEAR:
+        for tbl in USER_DATA_TABLES:
             try:
                 db.execute("DELETE FROM sqlite_sequence WHERE name = ?", tbl)
             except Exception:

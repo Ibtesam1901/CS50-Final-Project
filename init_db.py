@@ -12,6 +12,23 @@ import sqlite3
 from db_helper import normalize_database_url
 from helpers import normalize_email, normalize_phone, hmac_identifier
 
+RESET_MIGRATION_NAME = "20261229_reset_old_users_keep_demo"
+
+# Deletion order respects foreign-key dependencies from child tables up to users.
+USER_DATA_TABLES = (
+    "admin_audit_logs",
+    "security_logs",
+    "ip_rate_limits",
+    "banned_identifiers",
+    "recovery_codes",
+    "messages",
+    "ratings",
+    "reports",
+    "matches",
+    "posts",
+    "users",
+)
+
 CATEGORIES = [
     ("Tools & Ghar Ka Samaan", "Borrow or lend drills, ladders, spanners, repair kits.", "fa-wrench"),
     ("Tuition & Skill Sharing", "Coding, maths, music, yoga, spoken English, cooking.", "fa-graduation-cap"),
@@ -154,6 +171,10 @@ def _init_postgres(raw_url):
             details TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""",
+        """CREATE TABLE IF NOT EXISTS schema_migrations (
+            name TEXT PRIMARY KEY,
+            applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_count INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 1",
@@ -184,6 +205,17 @@ def _init_postgres(raw_url):
             conn.execute(
                 text("INSERT INTO categories (name, description, icon) VALUES (:n, :d, :i) ON CONFLICT (name) DO NOTHING"),
                 {"n": name, "d": desc, "i": icon},
+            )
+        already_applied = conn.execute(
+            text("SELECT 1 FROM schema_migrations WHERE name = :n"),
+            {"n": RESET_MIGRATION_NAME},
+        ).fetchone()
+        if not already_applied:
+            for tbl in USER_DATA_TABLES:
+                conn.execute(text(f"DELETE FROM {tbl}"))
+            conn.execute(
+                text("INSERT INTO schema_migrations (name) VALUES (:n) ON CONFLICT (name) DO NOTHING"),
+                {"n": RESET_MIGRATION_NAME},
             )
         for tbl in (
             "users", "categories", "posts", "matches", "reports", "ratings",
@@ -277,6 +309,19 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_admin ON admin_audit_logs(admin_id, created_at);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id, used_at);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_security_user ON security_logs(user_id, created_at);")
+
+    cursor.execute("SELECT 1 FROM schema_migrations WHERE name = ?;", (RESET_MIGRATION_NAME,))
+    if cursor.fetchone() is None:
+        for tbl in USER_DATA_TABLES:
+            cursor.execute(f"DELETE FROM {tbl};")
+            try:
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name = ?;", (tbl,))
+            except sqlite3.OperationalError:
+                pass
+        cursor.execute(
+            "INSERT OR IGNORE INTO schema_migrations (name) VALUES (?);",
+            (RESET_MIGRATION_NAME,),
+        )
 
     secret_key = os.environ.get("SECRET_KEY", "")
     cursor.execute("SELECT id, email, phone FROM users WHERE is_banned = 1;")

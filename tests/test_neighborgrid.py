@@ -693,3 +693,58 @@ def test_seed_demo_if_empty_is_idempotent():
     if active == 0:
         assert seed_demo_if_empty(db) is True
     assert seed_demo_if_empty(db) is False
+
+
+def test_one_time_user_reset_migration_preserves_future_users(tmp_path, monkeypatch):
+    import sqlite3
+    from init_db import init_db, RESET_MIGRATION_NAME
+    from db_helper import SQL
+    from seed import seed_demo_if_empty
+
+    db_file = tmp_path / "reset_lifecycle.db"
+    conn = sqlite3.connect(str(db_file))
+    with open("schema.sql", "r", encoding="utf-8") as f:
+        conn.executescript(f.read())
+    conn.execute(
+        """INSERT INTO users (username, email, hash, neighborhood, pincode)
+           VALUES ('old_real_user', 'oldreal@example.com', 'hash123', 'Vidyanagar, Davangere', '577005')"""
+    )
+    old_uid = conn.execute("SELECT id FROM users WHERE username = 'old_real_user'").fetchone()[0]
+    cat_id = conn.execute("SELECT id FROM categories LIMIT 1").fetchone()[0]
+    conn.execute(
+        """INSERT INTO posts (user_id, post_type, category_id, title, description, neighborhood)
+           VALUES (?, 'request', ?, 'Old user post', 'Should be cleared once', 'Vidyanagar, Davangere')""",
+        (old_uid, cat_id),
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_PATH", str(db_file))
+
+    # First startup boot: migration wipes old real users/posts and records marker
+    init_db()
+    test_db = SQL(f"sqlite:///{db_file}")
+    assert test_db.execute("SELECT COUNT(id) AS c FROM users")[0]["c"] == 0
+    assert test_db.execute("SELECT COUNT(id) AS c FROM posts")[0]["c"] == 0
+    assert test_db.execute(
+        "SELECT COUNT(name) AS c FROM schema_migrations WHERE name = ?", RESET_MIGRATION_NAME
+    )[0]["c"] == 1
+
+    # Demo seeding creates the 5 demo accounts and 8 Davangere demo posts
+    assert seed_demo_if_empty(test_db) is True
+    assert test_db.execute("SELECT COUNT(id) AS c FROM posts")[0]["c"] == 8
+
+    # New user signs up after deploy
+    test_db.execute(
+        """INSERT INTO users (username, email, hash, neighborhood, pincode)
+           VALUES ('fresh_user', 'fresh@example.com', 'hash456', 'PJ Extension, Davangere', '577002')"""
+    )
+
+    # Subsequent restarts/deploys must NOT wipe future users
+    init_db()
+    assert seed_demo_if_empty(test_db) is False
+    assert test_db.execute(
+        "SELECT COUNT(id) AS c FROM users WHERE username = 'fresh_user'"
+    )[0]["c"] == 1
+    assert test_db.execute("SELECT COUNT(id) AS c FROM posts")[0]["c"] == 8
